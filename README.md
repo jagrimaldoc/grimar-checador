@@ -6,3 +6,5 @@
 - `GRIMAR_Personal_guia_integracion_PC.md`: guía para el programa de cobranza/PC.
 
 Cada cambio en la rama `main` se publica solo en Cloudflare.
+
+Conectado a Cloudflare Workers Builds el 10-dic-2026.
