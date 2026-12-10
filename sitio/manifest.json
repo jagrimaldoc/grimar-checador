@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "Checador GRIMAR",
+  "short_name": "Checador GRIMAR",
+  "description": "Asistencia, vacaciones y nómina de GRIMAR Autocristales",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0e141d",
+  "theme_color": "#0e141d",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icono2-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono2-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono2-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icono2-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

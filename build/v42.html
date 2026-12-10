@@ -1,0 +1,2177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sueldos GRIMAR</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1014">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Paleta: negro, gris oscuro, azul principal, verde/rojo para montos. --amber es el color principal (nombre historico). */
+:root{
+  --bg:#0e1014; --surface:#171a21; --surface2:#1f232b; --line:#272b34;
+  --amber:#1a8cff; --amber-dk:#1466c2; --text:#ffffff; --text2:#9ca3af; --text3:#6b7280;
+  --danger:#ff4d4d; --success:#30d158;
+  --amber-bg:rgba(26,140,255,0.14); --success-bg:rgba(48,209,88,0.12); --danger-bg:rgba(255,77,77,0.12);
+  --on-amber:#ffffff;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f4f6fa; --surface:#ffffff; --surface2:#eef1f6; --line:#dde2ea;
+    --amber:#0a7cff; --amber-dk:#9cc8ff; --text:#111827; --text2:#4b5563; --text3:#8a94a3;
+    --danger:#e5383b; --success:#1fa34a;
+    --amber-bg:rgba(10,124,255,0.10); --success-bg:rgba(31,163,74,0.10); --danger-bg:rgba(229,56,59,0.10);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1014; --surface:#171a21; --surface2:#1f232b; --line:#272b34;
+  --amber:#1a8cff; --amber-dk:#1466c2; --text:#ffffff; --text2:#9ca3af; --text3:#6b7280;
+  --danger:#ff4d4d; --success:#30d158;
+  --amber-bg:rgba(26,140,255,0.14); --success-bg:rgba(48,209,88,0.12); --danger-bg:rgba(255,77,77,0.12);
+}
+*{box-sizing:border-box}
+body{background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; margin:0}
+.font-head{font-family:'Space Grotesk',sans-serif}
+::-webkit-scrollbar{height:6px; width:6px}
+::-webkit-scrollbar-thumb{background:var(--line); border-radius:4px}
+input,select{background:var(--surface2); border:1.5px solid var(--line); color:var(--text); border-radius:8px; padding:9px 11px; font-size:14px; width:100%; transition:border-color .15s, box-shadow .15s;}
+input:hover,select:hover{border-color:var(--amber-dk);}
+input:focus,select:focus{outline:none; border-color:var(--amber); box-shadow:0 0 0 3px var(--amber-bg);}
+select{cursor:pointer;}
+label.chk{display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer;}
+input[type=checkbox]{width:18px; height:18px; accent-color:var(--amber); cursor:pointer;}
+.btn{background:var(--amber); color:var(--on-amber); font-weight:600; border:none; border-radius:8px; padding:10px 16px; font-size:14px; cursor:pointer}
+.btn:active{transform:scale(0.98)}
+.btn-ghost{background:transparent; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:9px 14px; font-size:13px; cursor:pointer}
+.btn-danger{background:transparent; border:1px solid var(--danger); color:var(--danger); border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer}
+.btn-sm{background:transparent; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer}
+.tab{padding:9px 14px; font-size:13px; font-weight:500; color:var(--text2); background:var(--surface); border:1.5px solid var(--line); border-radius:20px; cursor:pointer; transition:border-color .15s, color .15s, background .15s;}
+.tab:hover{border-color:var(--amber-dk); color:var(--text);}
+.tab.active{color:var(--on-amber); background:var(--amber); border-color:var(--amber); font-weight:600;}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px}
+table{width:100%; border-collapse:collapse; font-size:13px}
+th{text-align:left; color:var(--text3); font-weight:500; padding:8px; border-bottom:1px solid var(--line); white-space:nowrap}
+td{padding:8px; border-bottom:1px solid var(--line); white-space:nowrap}
+/* En pantallas angostas las filas del detalle se acomodan en dos renglones en vez de cortarse */
+@media (max-width:640px){
+  .tabla-detalle thead{display:none}
+  .tabla-detalle tr{display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; padding:8px 0; border-bottom:1px solid var(--line)}
+  .tabla-detalle td{border:none; padding:2px 0}
+  .tabla-detalle td:last-child{width:100%; display:flex; gap:6px; justify-content:flex-end}
+}
+.label{font-size:12px; color:var(--text2); margin-bottom:4px; display:block}
+.badge{display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px; background:var(--surface2); border:1px solid var(--line);}
+</style>
+</head>
+<body>
+<div id="app" style="max-width:920px; margin:0 auto; padding:16px 16px 60px;"></div>
+
+<script>
+const KEY = 'checador_grimar_data_v1';
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+// Rangos de trabajador (para bonos que varian por rango)
+const RANGOS = [
+  { id:'maestro', nombre:'Maestro' },
+  { id:'ayudante', nombre:'Ayudante' },
+  { id:'aprendiz', nombre:'Aprendiz' }
+];
+function nombreRango(id){ const r = RANGOS.find(x=>x.id===id); return r ? r.nombre : id; }
+function opcionesRango(seleccion){
+  return `<option value="" ${!seleccion?'selected':''}>Sin rango</option>` +
+    RANGOS.map(r=>`<option value="${r.id}" ${seleccion===r.id?'selected':''}>${r.nombre}</option>`).join('');
+}
+function montosRangoVacios(){ const o = {}; RANGOS.forEach(r=> o[r.id] = 0); return o; }
+
+function loadData(){
+  let d = null;
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw) d = JSON.parse(raw);
+  }catch(e){}
+  if(!d) d = { trabajadores: [], conceptos: [], asistencia: [], movimientos: [], incidencias: [] };
+  if(!d.incidencias) d.incidencias = [];
+  if(!d.conceptos) d.conceptos = [];
+  if(!d.trabajadores) d.trabajadores = [];
+  if(!d.asistencia) d.asistencia = [];
+  if(!d.movimientos) d.movimientos = [];
+  if(!d.prestamos) d.prestamos = [];
+  if(!d.abonos) d.abonos = [];
+  d.asistencia.forEach(a=>{
+    if(a.tipo==='incidencia' && a.incidenciaId && a.incidenciaId.charAt(0)===':'){
+      a.incidenciaId = a.incidenciaId.slice(1);
+    }
+  });
+  if(d.incidencias.length===0){
+    d.incidencias = [
+      { id: uid(), nombre: 'Falta', pagable: false },
+      { id: uid(), nombre: 'Incapacidad', pagable: true },
+      { id: uid(), nombre: 'Permiso con goce', pagable: true },
+      { id: uid(), nombre: 'Vacaciones', pagable: true },
+      { id: uid(), nombre: 'Dia festivo', pagable: true }
+    ];
+  }
+  return d;
+}
+function saveData(){ localStorage.setItem(KEY, JSON.stringify(state.data)); }
+
+const APP_VERSION = 'v42';
+const state = {
+  data: loadData(),
+  tab: 'asistencia',
+  asistenciaView: 'lista',
+  bdPendientes: []
+};
+saveData();
+
+function showConfirm(msg, onYes, textoBoton){
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:200;padding:20px;';
+  overlay.innerHTML = `
+    <div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:320px;width:100%;">
+      <p style="margin:0 0 16px;font-size:14px;">${msg}</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn-ghost" id="modal-cancel">Cancelar</button>
+        <button class="btn" id="modal-ok" style="background:var(--danger); color:#fff;">${textoBoton || 'Eliminar'}</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#modal-cancel').onclick = ()=> overlay.remove();
+  overlay.querySelector('#modal-ok').onclick = ()=> { overlay.remove(); onYes(); };
+}
+function showToast(msg, isError){
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:'+(isError?'var(--danger)':'var(--surface2)')+';border:1px solid var(--line);color:'+(isError?'#fff':'var(--text)')+';padding:10px 16px;border-radius:8px;font-size:13px;z-index:200;max-width:90%;text-align:center;';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 2800);
+}
+function showModal(html, grande){
+  closeModal();
+  const overlay = document.createElement('div');
+  overlay.id = 'generic-modal-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:flex-start;justify-content:center;z-index:100;padding:'+(grande?'12px':'20px')+';overflow-y:auto;';
+  overlay.innerHTML = `<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:${grande?'880px':'480px'};width:100%;margin-top:16px;position:relative;">
+    <button onclick="closeModal()" style="position:absolute; top:10px; right:10px; background:var(--surface2); border:1px solid var(--line); color:var(--text); border-radius:50%; width:30px; height:30px; font-size:16px; line-height:1; cursor:pointer;">×</button>
+    <div style="padding-right:26px;">${html}</div>
+  </div>`;
+  overlay.addEventListener('click', e=>{ if(e.target===overlay) closeModal(); });
+  document.body.appendChild(overlay);
+}
+function closeModal(){ const o=document.getElementById('generic-modal-overlay'); if(o) o.remove(); }
+
+function horasTrabajadas(entrada, salida){
+  if(!entrada || !salida) return 0;
+  const [eh, em] = entrada.split(':').map(Number);
+  const [sh, sm] = salida.split(':').map(Number);
+  let mins = (sh*60+sm) - (eh*60+em);
+  if(mins < 0) mins += 24*60;
+  return mins/60;
+}
+function horasExtraDe(entrada, salida){
+  return Math.max(0, Math.round((horasTrabajadas(entrada,salida)-8)*2)/2);
+}
+function fmt(n){ return '$' + (Math.round((n||0)*100)/100).toLocaleString('es-MX',{minimumFractionDigits:2, maximumFractionDigits:2}); }
+
+function mondayOf(dateStr){
+  const d = new Date(dateStr + 'T00:00:00');
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+function toISODate(d){
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return y+'-'+m+'-'+day;
+}
+function fmtDateShort(iso){
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('es-MX', {day:'2-digit', month:'short'});
+}
+function fmtDateLong(iso){
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('es-MX', {day:'numeric', month:'long', year:'numeric'});
+}
+function esDomingo(fecha){
+  if(!fecha) return false;
+  return new Date(fecha + 'T00:00:00').getDay() === 0;
+}
+// Semana de pago (lunes a sabado) a la que pertenece una fecha
+function semanaDe(fecha){
+  const lunes = mondayOf(fecha);
+  const sabado = new Date(lunes); sabado.setDate(sabado.getDate()+5);
+  return { lunesISO: toISODate(lunes), sabadoISO: toISODate(sabado) };
+}
+// Lo que se le paga a un trabajador por un registro de asistencia (sueldo + horas extra al doble)
+function montoDia(t, a){
+  if(!t) return 0;
+  if(a.tipo==='trabajado') return t.sueldoDiario + (a.horasExtra||0) * (t.sueldoDiario/8) * 2;
+  const inc = state.data.incidencias.find(x=>x.id===a.incidenciaId);
+  return (inc && inc.pagable) ? t.sueldoDiario : 0;
+}
+function hayFaltaEnRango(trabajadorId, desdeISO, hastaISO){
+  return state.data.asistencia.some(a=>{
+    if(a.trabajadorId!==trabajadorId || a.tipo!=='incidencia' || a.fecha<desdeISO || a.fecha>hastaISO) return false;
+    const inc = state.data.incidencias.find(x=>x.id===a.incidenciaId);
+    return inc && !inc.pagable;
+  });
+}
+// Un bono marcado "cancela con falta" no se paga si hubo una falta en su semana
+function bonoCanceladoPorFalta(m){
+  const c = state.data.conceptos.find(x=>x.id===m.conceptoId);
+  if(!c || c.tipo!=='bono' || !c.cancelaConFalta) return false;
+  const s = semanaDe(m.fecha);
+  return hayFaltaEnRango(m.trabajadorId, s.lunesISO, s.sabadoISO);
+}
+
+function render(){
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div id="app-header" style="position:sticky; top:env(safe-area-inset-top, 0px); z-index:20; background:var(--bg); margin:0 -16px; padding:0 16px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:18px 0 6px;">
+        <div>
+          <h1 class="font-head" style="font-size:40px; font-weight:600; margin:0; color:var(--text);">Sueldos GRIMAR</h1>
+          <p style="font-size:12px; color:var(--text3); margin:2px 0 0;">Control de asistencia y nómina</p>
+        </div>
+        <button class="btn-ghost" style="padding:8px 10px; font-size:16px; line-height:1; border-radius:50%;" onclick="abrirConfiguracion()" aria-label="Configuracion" title="Configuracion">⚙️</button>
+      </div>
+      <div style="display:flex; gap:8px; padding-bottom:18px;">
+        <div class="tab ${state.tab==='asistencia'?'active':''}" style="flex:1; text-align:center;" onclick="setTab('asistencia')">Registrar dia</div>
+        <div class="tab ${state.tab==='cierre'?'active':''}" style="flex:1; text-align:center;" onclick="setTab('cierre')">Cierre semanal</div>
+      </div>
+    </div>
+    <div id="tab-content"></div>
+  `;
+  const c = document.getElementById('tab-content');
+  if(state.tab==='trabajadores') c.innerHTML = renderTrabajadores();
+  if(state.tab==='asistencia'){
+    c.innerHTML = renderAsistencia();
+    if(document.getElementById('a-tipo')){ actualizarTipoAsistencia(); pintarBDPendientes(); }
+    document.querySelectorAll('[id^="r-chk-"]').forEach(chk=> actualizarFilaRapido(chk.id.slice(6)));
+  }
+  if(state.tab==='cierre') c.innerHTML = renderCierre();
+}
+function setTab(t){ state.tab = t; render(); }
+function abrirConfiguracion(){
+  showModal(`
+    <p style="font-weight:600; font-size:16px; margin:0 0 14px;">Configuración</p>
+    <p style="font-size:12px; color:var(--text2); text-transform:uppercase; margin:0 0 8px;">Trabajadores</p>
+    <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:18px;">
+      <button class="btn-ghost" style="width:100%; text-align:left; padding:14px 16px;" onclick="closeModal(); setTab('trabajadores');">Ver / editar trabajadores</button>
+      <button class="btn" style="width:100%;" onclick="closeModal(); abrirNuevoTrabajador();">+ Agregar trabajador</button>
+      <input type="file" id="import-file-input" accept=".json" style="display:none;" onchange="leerArchivoImportacion(this)">
+      <button class="btn-ghost" style="width:100%; text-align:left; padding:14px 16px;" onclick="document.getElementById('import-file-input').click()">Importar datos</button>
+      <button class="btn-ghost" style="width:100%; text-align:left; padding:14px 16px;" onclick="exportarTodo()">Exportar todo (respaldo)</button>
+      <input type="file" id="restore-file-input" accept=".json" style="display:none;" onchange="leerArchivoRespaldo(this)">
+      <button class="btn-ghost" style="width:100%; text-align:left; padding:14px 16px;" onclick="document.getElementById('restore-file-input').click()">Restaurar respaldo</button>
+    </div>
+    <p style="font-size:12px; color:var(--text2); text-transform:uppercase; margin:0 0 8px;">Bonos e incidencias</p>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button class="btn-ghost" style="width:100%; text-align:left; padding:14px 16px;" onclick="closeModal(); abrirListaConceptos();">Conceptos de bono y descuento</button>
+      <button class="btn-ghost" style="width:100%; text-align:left; padding:14px 16px;" onclick="closeModal(); abrirListaIncidencias();">Tipos de incidencia</button>
+    </div>
+    <div style="display:flex; justify-content:flex-end; margin-top:16px;"><button class="btn-ghost" onclick="closeModal()">Cerrar</button></div>
+    <p style="font-size:11px; color:var(--text3); text-align:center; margin:14px 0 0;">Versión instalada: ${APP_VERSION}</p>
+  `);
+}
+
+// ---------- TRABAJADORES ----------
+// Un trabajador dado de baja conserva todos sus registros. fechaBaja es su ultimo dia trabajado:
+// deja de aparecer en Registrar dia despues de esa fecha y en Cierre semanal en las semanas siguientes.
+function activoEnFecha(t, fechaISO){ return !t.fechaBaja || fechaISO <= t.fechaBaja; }
+function activoEnSemana(t, lunesISO){ return !t.fechaBaja || t.fechaBaja >= lunesISO; }
+function badgeBaja(t){ return t.fechaBaja ? ` <span class="badge" style="font-size:11px; vertical-align:middle; color:var(--text2);">Baja ${fmtDateShort(t.fechaBaja)}</span>` : ''; }
+function nombreConBaja(t){ return t.nombre + (t.fechaBaja ? ' (baja)' : ''); }
+function textoBaja(t){ return t.fechaBaja ? 'Fecha de baja: '+fmtDateLong(t.fechaBaja)+' (último día trabajado)' : ''; }
+
+function renderTrabajadores(){
+  const tarjeta = t => {
+    const saldo = saldoTotalTrabajador(t.id);
+    const vac = calcularVacaciones(t.id);
+    const tieneAlerta = saldo>0;
+    return `
+    <div class="card" onclick="abrirDetalleTrabajador('${t.id}')" style="cursor:pointer; margin-bottom:14px; border-left:4px solid ${t.fechaBaja?'var(--line)':(tieneAlerta?'var(--danger)':'var(--amber)')}; padding:16px; ${t.fechaBaja?'opacity:0.75;':''}">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
+        <span style="font-size:19px; font-weight:700;">${t.nombre}${t.rango ? ` <span class="badge" style="font-size:11px; vertical-align:middle;">${nombreRango(t.rango)}</span>` : ''}${badgeBaja(t)}</span>
+        ${tieneAlerta ? `<span class="badge" style="background:var(--danger-bg); border-color:var(--danger); color:var(--danger); font-weight:600;">Debe ${fmt(saldo)}</span>` : `<span class="badge" style="background:var(--success-bg); border-color:var(--success); color:var(--success); font-weight:600;">Sin adeudo</span>`}
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <span class="badge" style="padding:8px 12px; font-size:13px;">Sueldo diario <strong style="color:var(--text); font-size:15px; margin-left:4px;">${fmt(t.sueldoDiario)}</strong></span>
+        <span class="badge" style="padding:8px 12px; font-size:13px;">Ingreso <strong style="color:var(--text); font-size:15px; margin-left:4px;">${t.fechaIngreso ? fmtDateShort(t.fechaIngreso) : 'sin fecha'}</strong></span>
+      </div>
+      <div style="font-size:13px; color:var(--text3);">
+        Vacaciones: ${vac.tieneFecha ? (vac.aniosCompletos<1 ? 'aun no cumple 1 año' : vac.diasDisponibles+' de '+vac.diasCorrespondientes+' dias') : 'sin fecha'}
+      </div>
+    </div>
+  `;
+  };
+  const activos = state.data.trabajadores.filter(t=>!t.fechaBaja);
+  const deBaja = state.data.trabajadores.filter(t=>t.fechaBaja).sort((a,b)=> b.fechaBaja.localeCompare(a.fechaBaja));
+  if(activos.length===0 && deBaja.length===0) return '<div class="card" style="text-align:center; color:var(--text3); padding:32px;">Aun no hay trabajadores</div>';
+  return activos.map(tarjeta).join('') +
+    (deBaja.length ? `<p style="font-size:12px; color:var(--text2); text-transform:uppercase; letter-spacing:.03em; margin:22px 0 10px;">Dados de baja (${deBaja.length})</p>` + deBaja.map(tarjeta).join('') : '');
+}
+function abrirNuevoTrabajador(){
+  showModal(`
+    <p style="font-weight:600; font-size:15px; margin:0 0 12px;">Nuevo trabajador</p>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div><span class="label">Nombre</span><input id="t-nombre" placeholder="Nombre del trabajador"></div>
+      <div><span class="label">Sueldo diario</span><input id="t-sueldo" type="number" placeholder="Sueldo diario"></div>
+      <div><span class="label">Fecha de ingreso (opcional, para vacaciones)</span><input id="t-ingreso" type="date"></div>
+      <div><span class="label">Rango (para bonos que varian por rango)</span>
+        <select id="t-rango">${opcionesRango('')}</select>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">
+      <button class="btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn" onclick="agregarTrabajador()">Agregar</button>
+    </div>
+  `);
+}
+async function descargarBlobGenerico(blob, nombreArchivo){
+  try{
+    if(typeof claude !== 'undefined' && claude.use){
+      const downloads = await claude.use('downloads');
+      if(downloads){
+        const resultado = await downloads.save({ filename: nombreArchivo, data: blob });
+        if(resultado && resultado.status){ showToast('Archivo guardado.'); }
+        return;
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = nombreArchivo;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    showToast('Archivo descargado.');
+  }catch(err){
+    if(err && err.code === 'declined'){ return; }
+    showToast('No se pudo descargar el archivo.', true);
+  }
+}
+function exportarTodo(){
+  const blob = new Blob([JSON.stringify(state.data)], { type: 'application/json' });
+  const nombreArchivo = 'checador_respaldo_'+toISODate(new Date())+'.json';
+  descargarBlobGenerico(blob, nombreArchivo);
+}
+function leerArchivoRespaldo(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    try{
+      const data = JSON.parse(e.target.result);
+      restaurarRespaldo(data);
+    }catch(err){
+      showToast('El archivo no es un respaldo valido.', true);
+    }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+function restaurarRespaldo(data){
+  function hacerRestaurar(){
+    state.data = {
+      trabajadores: data.trabajadores||[],
+      conceptos: data.conceptos||[],
+      asistencia: data.asistencia||[],
+      incidencias: data.incidencias||[],
+      movimientos: data.movimientos||[],
+      prestamos: data.prestamos||[],
+      abonos: data.abonos||[]
+    };
+    saveData();
+    closeModal();
+    render();
+    showToast('Respaldo restaurado correctamente.');
+  }
+  if(state.data.trabajadores.length>0){
+    showConfirm('Ya hay datos en esta app. Restaurar el respaldo reemplazara TODO lo que tienes ahora (trabajadores, registros, prestamos). ¿Continuar?', hacerRestaurar);
+  } else {
+    hacerRestaurar();
+  }
+}
+function leerArchivoImportacion(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    try{
+      const data = JSON.parse(e.target.result);
+      procesarImportacion(data);
+    }catch(err){
+      showToast('El archivo no es un JSON valido.', true);
+    }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+function normalizarNombre(s){
+  return String(s||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+function procesarImportacion(data){
+  let nuevosTrab = 0, nuevasInc = 0, diasImportados = 0, incImportadas = 0, omitidos = 0, nuevosConceptos = 0, bonosImportados = 0;
+
+  const mapaTrab = {};
+  state.data.trabajadores.forEach(t=> mapaTrab[normalizarNombre(t.nombre)] = t.id);
+  (data.trabajadores||[]).forEach(t=>{
+    const key = normalizarNombre(t.nombre);
+    if(!mapaTrab[key]){
+      const nuevo = { id: uid(), nombre: t.nombre, sueldoDiario: t.sueldoDiario || 0 };
+      state.data.trabajadores.push(nuevo);
+      mapaTrab[key] = nuevo.id;
+      nuevosTrab++;
+    }
+  });
+
+  const mapaInc = {};
+  state.data.incidencias.forEach(i=> mapaInc[normalizarNombre(i.nombre)] = i.id);
+  (data.incidencias||[]).forEach(i=>{
+    const key = normalizarNombre(i.nombre);
+    if(!mapaInc[key]){
+      const nueva = { id: uid(), nombre: i.nombre, pagable: !!i.pagable };
+      state.data.incidencias.push(nueva);
+      mapaInc[key] = nueva.id;
+      nuevasInc++;
+    }
+  });
+
+  const mapaConcepto = {};
+  state.data.conceptos.forEach(c=> mapaConcepto[normalizarNombre(c.nombre)] = c.id);
+  (data.conceptos||[]).forEach(c=>{
+    const key = normalizarNombre(c.nombre);
+    if(!mapaConcepto[key]){
+      const nuevo = { id: uid(), nombre: c.nombre, tipo: c.tipo||'bono', cancelaConFalta: false };
+      state.data.conceptos.push(nuevo);
+      mapaConcepto[key] = nuevo.id;
+      nuevosConceptos++;
+    }
+  });
+
+  const existentes = new Set(state.data.asistencia.map(a => a.trabajadorId+'|'+a.fecha));
+  (data.asistencia||[]).forEach(a=>{
+    const trabajadorId = mapaTrab[normalizarNombre(a.trabajador)];
+    if(!trabajadorId) return;
+    const clave = trabajadorId+'|'+a.fecha;
+    if(existentes.has(clave)){ omitidos++; return; }
+    if(a.tipo==='trabajado'){
+      state.data.asistencia.push({ id: uid(), trabajadorId, fecha: a.fecha, tipo:'trabajado', horaEntrada: a.horaEntrada, horaSalida: a.horaSalida, horasExtra: a.horasExtra||0, incidenciaId: null });
+      diasImportados++;
+    } else if(a.tipo==='incidencia'){
+      const incidenciaId = mapaInc[normalizarNombre(a.incidencia)];
+      if(!incidenciaId) return;
+      state.data.asistencia.push({ id: uid(), trabajadorId, fecha: a.fecha, tipo:'incidencia', horaEntrada:null, horaSalida:null, horasExtra:0, incidenciaId });
+      incImportadas++;
+    }
+    existentes.add(clave);
+  });
+
+  const movsExistentes = new Set(state.data.movimientos.map(m => m.trabajadorId+'|'+m.fecha+'|'+m.conceptoId+'|'+m.monto));
+  (data.movimientos||[]).forEach(m=>{
+    const trabajadorId = mapaTrab[normalizarNombre(m.trabajador)];
+    const conceptoId = mapaConcepto[normalizarNombre(m.concepto)];
+    if(!trabajadorId || !conceptoId) return;
+    const clave = trabajadorId+'|'+m.fecha+'|'+conceptoId+'|'+m.monto;
+    if(movsExistentes.has(clave)){ return; }
+    state.data.movimientos.push({ id: uid(), trabajadorId, fecha: m.fecha, conceptoId, monto: m.monto });
+    movsExistentes.add(clave);
+    bonosImportados++;
+  });
+
+  saveData();
+  render();
+  showToast(`Importado: ${diasImportados} dias, ${incImportadas} incidencias, ${bonosImportados} bonos, ${nuevosTrab} trabajadores nuevos, ${nuevasInc} tipos de incidencia nuevos${omitidos?', '+omitidos+' ya existian':''}.`);
+}
+function agregarTrabajador(){
+  const nombre = document.getElementById('t-nombre').value.trim();
+  const sueldo = parseFloat(document.getElementById('t-sueldo').value);
+  const ingresoEl = document.getElementById('t-ingreso');
+  const fechaIngreso = ingresoEl ? ingresoEl.value : '';
+  const rango = document.getElementById('t-rango').value || null;
+  if(!nombre || !sueldo){ showToast('Escribe el nombre y el sueldo diario.', true); return; }
+  state.data.trabajadores.push({ id: uid(), nombre, sueldoDiario: sueldo, fechaIngreso: fechaIngreso || null, rango });
+  saveData(); closeModal(); render();
+  showToast('Trabajador agregado.');
+}
+function darDeBajaTrabajador(id){
+  const t = state.data.trabajadores.find(x=>x.id===id);
+  if(!t) return;
+  const fecha = document.getElementById('e-t-baja').value;
+  if(!fecha){ showToast('Selecciona su ultimo dia trabajado.', true); return; }
+  const saldo = saldoTotalTrabajador(id);
+  const aviso = saldo>0 ? `<br><br><strong style="color:var(--danger);">Todavia debe ${fmt(saldo)} de prestamos.</strong> El saldo se conserva y podras seguir registrando abonos.` : '';
+  showConfirm(`¿Dar de baja a <strong>${t.nombre}</strong> con ultimo dia ${fmtDateLong(fecha)}?<br><br>Se conservan sus dias, bonos, prestamos y recibos. Ya no aparecera en Registrar dia despues de esa fecha.${aviso}`, ()=>{
+    t.fechaBaja = fecha;
+    saveData(); render();
+    showToast(t.nombre+' dado de baja. Sus registros se conservan.');
+    abrirDetalleTrabajador(id);
+  }, 'Dar de baja');
+}
+function reactivarTrabajador(id){
+  const t = state.data.trabajadores.find(x=>x.id===id);
+  if(!t) return;
+  delete t.fechaBaja;
+  saveData(); render();
+  showToast(t.nombre+' esta activo otra vez.');
+  abrirDetalleTrabajador(id);
+}
+function eliminarTrabajador(id){
+  showConfirm('¿Eliminar este trabajador <strong>y todo su historial</strong>? Se borraran para siempre sus dias, bonos, descuentos y prestamos.<br><br>Si solo ya no trabaja con ustedes, mejor usa <strong>Dar de baja</strong>.', ()=>{
+    state.data.trabajadores = state.data.trabajadores.filter(t => t.id !== id);
+    state.data.asistencia = state.data.asistencia.filter(a => a.trabajadorId !== id);
+    state.data.movimientos = state.data.movimientos.filter(m => m.trabajadorId !== id);
+    state.data.prestamos = state.data.prestamos.filter(p => p.trabajadorId !== id);
+    state.data.abonos = state.data.abonos.filter(a => a.trabajadorId !== id);
+    saveData(); render();
+  });
+}
+function abrirDetalleTrabajador(id){
+  const t = state.data.trabajadores.find(x=>x.id===id);
+  if(!t) return;
+  const saldo = saldoTotalTrabajador(id);
+  const vac = calcularVacaciones(id);
+  let vacHTML;
+  if(!vac.tieneFecha){
+    vacHTML = '<p style="font-size:12px; color:var(--text3); margin:6px 0 0;">Agrega la fecha de ingreso para calcular vacaciones.</p>';
+  } else if(vac.aniosCompletos < 1){
+    vacHTML = '<p style="font-size:12px; color:var(--text3); margin:6px 0 0;">Aun no cumple 1 año de antiguedad, todavia no le corresponden vacaciones.</p>';
+  } else {
+    vacHTML = `<p style="font-size:13px; margin:6px 0 0;">Vacaciones: <strong style="color:${vac.diasDisponibles>0?'var(--success)':'var(--text2)'};">${vac.diasDisponibles} de ${vac.diasCorrespondientes} dias</strong> disponibles <span style="color:var(--text3);">(ciclo ${fmtDateShort(vac.cicloInicio)} a ${fmtDateShort(vac.cicloFin)}, ${vac.aniosCompletos} ${vac.aniosCompletos===1?'año':'años'} de antiguedad)</span></p>`;
+  }
+  showModal(`
+    <p style="font-weight:600; font-size:16px; margin:0 0 12px;">${t.nombre}</p>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div><span class="label">Nombre</span><input id="e-t-nombre" value="${t.nombre}"></div>
+      <div><span class="label">Sueldo diario</span><input id="e-t-sueldo" type="number" value="${t.sueldoDiario}"></div>
+      <div><span class="label">Fecha de ingreso</span><input id="e-t-ingreso" type="date" value="${t.fechaIngreso||''}"></div>
+      <div><span class="label">Rango (para bonos que varian por rango)</span>
+        <select id="e-t-rango">${opcionesRango(t.rango)}</select>
+      </div>
+    </div>
+    <button class="btn" style="margin-top:10px; width:100%;" onclick="guardarEdicionTrabajador('${id}')">Guardar cambios</button>
+    ${vacHTML}
+
+    <div style="border-top:1px solid var(--line); margin-top:14px; padding-top:12px;">
+      <p style="font-size:13px; margin:0 0 8px;">Saldo de prestamo: <strong style="color:${saldo>0?'var(--danger)':'var(--success)'};">${fmt(saldo)}</strong></p>
+      <button class="btn-ghost" style="width:100%;" onclick="abrirPrestamos('${id}')">Ver / registrar prestamos</button>
+    </div>
+
+    <div style="border-top:1px solid var(--line); margin-top:14px; padding-top:12px;">
+      ${t.fechaBaja ? `
+        <p style="font-size:13px; margin:0 0 8px;">Dado de baja. Ultimo dia trabajado: <strong>${fmtDateLong(t.fechaBaja)}</strong>. Sus registros se conservan.</p>
+        <button class="btn-ghost" style="width:100%;" onclick="reactivarTrabajador('${id}')">Reactivar trabajador</button>
+      ` : `
+        <p style="font-size:13px; font-weight:600; margin:0 0 4px;">Dar de baja</p>
+        <p style="font-size:12px; color:var(--text3); margin:0 0 8px;">Para quien ya no sigue con ustedes. Conserva sus dias, bonos, prestamos y recibos; solo deja de aparecer en Registrar dia y en las semanas siguientes.</p>
+        <div><span class="label">Ultimo dia que trabajo</span><input id="e-t-baja" type="date" value="${toISODate(new Date())}"></div>
+        <button class="btn-ghost" style="width:100%; margin-top:8px; border-color:var(--danger); color:var(--danger);" onclick="darDeBajaTrabajador('${id}')">Dar de baja</button>
+      `}
+    </div>
+
+    <div style="display:flex; gap:8px; justify-content:space-between; margin-top:16px;">
+      <button class="btn-danger" onclick="eliminarTrabajador('${id}')">Eliminar con todo su historial</button>
+      <button class="btn-ghost" onclick="closeModal()">Cerrar</button>
+    </div>
+  `);
+}
+function guardarEdicionTrabajador(id){
+  const t = state.data.trabajadores.find(x=>x.id===id);
+  if(!t) return;
+  const nombre = document.getElementById('e-t-nombre').value.trim();
+  const sueldo = parseFloat(document.getElementById('e-t-sueldo').value);
+  const ingresoEl = document.getElementById('e-t-ingreso');
+  const fechaIngreso = ingresoEl ? ingresoEl.value : t.fechaIngreso;
+  const rangoEl = document.getElementById('e-t-rango');
+  const rango = rangoEl ? (rangoEl.value || null) : t.rango;
+  if(!nombre || !sueldo){ showToast('Escribe el nombre y el sueldo diario.', true); return; }
+  t.nombre = nombre;
+  t.sueldoDiario = sueldo;
+  t.fechaIngreso = fechaIngreso || null;
+  t.rango = rango;
+  saveData(); render();
+  showToast('Trabajador actualizado.');
+  abrirDetalleTrabajador(id);
+}
+
+// ---------- PRESTAMOS ----------
+function saldoPrestamo(prestamoId){
+  const p = state.data.prestamos.find(x=>x.id===prestamoId);
+  if(!p) return 0;
+  const abonado = state.data.abonos.filter(a=>a.prestamoId===prestamoId).reduce((s,a)=>s+a.monto,0);
+  return Math.max(0, p.monto - abonado);
+}
+function saldoTotalTrabajador(trabajadorId){
+  return state.data.prestamos.filter(p=>p.trabajadorId===trabajadorId).reduce((s,p)=>s+saldoPrestamo(p.id),0);
+}
+function saldoPorCategoriaTrabajador(trabajadorId){
+  const porCategoria = {};
+  state.data.prestamos.filter(p=>p.trabajadorId===trabajadorId).forEach(p=>{
+    const cat = p.categoria && p.categoria.trim() ? p.categoria.trim() : 'Sin categoria';
+    const saldo = saldoPrestamo(p.id);
+    if(saldo<=0) return;
+    porCategoria[cat] = (porCategoria[cat]||0) + saldo;
+  });
+  return porCategoria;
+}
+
+// ---------- VACACIONES ----------
+function tablaVacaciones(anios){
+  if(anios<1) return 0;
+  if(anios===1) return 12;
+  if(anios===2) return 14;
+  if(anios===3) return 16;
+  if(anios===4) return 18;
+  if(anios===5) return 20;
+  if(anios<=10) return 22;
+  if(anios<=15) return 24;
+  if(anios<=20) return 26;
+  if(anios<=25) return 28;
+  return 30;
+}
+function esIncidenciaVacaciones(incidenciaId){
+  const inc = state.data.incidencias.find(x=>x.id===incidenciaId);
+  return inc && normalizarNombre(inc.nombre)==='vacaciones';
+}
+function calcularVacaciones(trabajadorId, fechaRef){
+  const t = state.data.trabajadores.find(x=>x.id===trabajadorId);
+  if(!t || !t.fechaIngreso){
+    return { tieneFecha:false, aniosCompletos:0, diasCorrespondientes:0, diasUsados:0, diasDisponibles:0, cicloInicio:null, cicloFin:null };
+  }
+  const ingreso = new Date(t.fechaIngreso+'T00:00:00');
+  const hoy = fechaRef ? new Date(fechaRef+'T00:00:00') : new Date();
+  let anios = hoy.getFullYear() - ingreso.getFullYear();
+  const aniversarioEsteAnio = new Date(hoy.getFullYear(), ingreso.getMonth(), ingreso.getDate());
+  if(hoy < aniversarioEsteAnio) anios--;
+  if(anios < 1){
+    return { tieneFecha:true, aniosCompletos: Math.max(0,anios), diasCorrespondientes:0, diasUsados:0, diasDisponibles:0, cicloInicio:null, cicloFin:null };
+  }
+  const cicloInicio = new Date(ingreso); cicloInicio.setFullYear(ingreso.getFullYear()+anios);
+  const cicloFin = new Date(cicloInicio); cicloFin.setFullYear(cicloInicio.getFullYear()+1);
+  const cicloInicioISO = toISODate(cicloInicio);
+  const cicloFinISO = toISODate(cicloFin);
+  const dias = tablaVacaciones(anios);
+  const usados = state.data.asistencia.filter(a=> a.trabajadorId===trabajadorId && a.tipo==='incidencia' && esIncidenciaVacaciones(a.incidenciaId) && a.fecha>=cicloInicioISO && a.fecha<cicloFinISO).length;
+  return { tieneFecha:true, aniosCompletos: anios, diasCorrespondientes: dias, diasUsados: usados, diasDisponibles: Math.max(0, dias-usados), cicloInicio: cicloInicioISO, cicloFin: cicloFinISO };
+}
+
+function eliminarMovimientoConAbono(movId){
+  const ab = state.data.abonos.find(a=>a.movimientoId===movId);
+  if(ab) state.data.abonos = state.data.abonos.filter(a=>a.id!==ab.id);
+  state.data.movimientos = state.data.movimientos.filter(m=>m.id!==movId);
+}
+function eliminarAbonoConMovimiento(abonoId){
+  const ab = state.data.abonos.find(a=>a.id===abonoId);
+  if(!ab) return;
+  state.data.abonos = state.data.abonos.filter(a=>a.id!==abonoId);
+  if(ab.movimientoId) state.data.movimientos = state.data.movimientos.filter(m=>m.id!==ab.movimientoId);
+}
+function conceptoAbonoId(categoria){
+  const nombreConcepto = 'Abono a prestamo' + (categoria && categoria.trim() ? ' - '+categoria.trim() : '');
+  let c = state.data.conceptos.find(c=>c.nombre===nombreConcepto && c.tipo==='descuento');
+  if(!c){
+    c = { id: uid(), nombre: nombreConcepto, tipo: 'descuento', cancelaConFalta: false, esSistema: true };
+    state.data.conceptos.push(c);
+  } else if(!c.esSistema){
+    c.esSistema = true;
+  }
+  return c.id;
+}
+function abrirPrestamos(trabajadorId){
+  const t = state.data.trabajadores.find(x=>x.id===trabajadorId);
+  if(!t) return;
+  const saldoTotal = saldoTotalTrabajador(trabajadorId);
+  const porCat = saldoPorCategoriaTrabajador(trabajadorId);
+  const detalleCat = Object.keys(porCat).map(c=>`<div style="display:flex; justify-content:space-between; font-size:13px; color:var(--text2); padding:3px 0;"><span>${c}</span><span>${fmt(porCat[c])}</span></div>`).join('');
+  showModal(`
+    <p style="font-weight:600; font-size:16px; margin:0 0 2px;">Prestamos de ${t.nombre}</p>
+    <p style="font-size:13px; color:var(--text2); margin:0 0 6px;">Saldo total pendiente: <strong style="color:${saldoTotal>0?'var(--danger)':'var(--success)'};">${fmt(saldoTotal)}</strong></p>
+    ${detalleCat ? `<div style="margin-bottom:10px;">${detalleCat}</div>` : '<div style="margin-bottom:10px;"></div>'}
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button class="btn" style="width:100%;" onclick="abrirNuevoPrestamo('${trabajadorId}')">+ Nuevo prestamo</button>
+      <button class="btn" style="width:100%;" onclick="abrirAbonar('${trabajadorId}')">Abonar a prestamo</button>
+      <button class="btn-ghost" style="width:100%;" onclick="abrirHistorialPrestamos('${trabajadorId}')">Ver historial</button>
+    </div>
+    <div style="display:flex; justify-content:flex-end; margin-top:16px;"><button class="btn-ghost" onclick="closeModal(); render();">Cerrar</button></div>
+  `);
+}
+// Sugerencias de categoria mientras se escribe (las categorias que ya se usaron)
+let categoriasSugerencias = [];
+let categoriasCoincidentes = [];
+function filtrarCategorias(){
+  const input = document.getElementById('p-categoria');
+  const cont = document.getElementById('p-cat-sugerencias');
+  if(!input || !cont) return;
+  const q = normalizarNombre(input.value);
+  categoriasCoincidentes = q ? categoriasSugerencias.filter(c=>{ const n = normalizarNombre(c); return n.includes(q) && n!==q; }).slice(0,4) : [];
+  cont.innerHTML = categoriasCoincidentes.map((c,i)=>`<span class="badge" style="cursor:pointer; padding:6px 12px; font-size:13px;" onclick="elegirCategoria(${i})">${c}</span>`).join('');
+}
+function elegirCategoria(i){
+  const input = document.getElementById('p-categoria');
+  if(!input || !categoriasCoincidentes[i]) return;
+  input.value = categoriasCoincidentes[i];
+  filtrarCategorias();
+}
+function abrirNuevoPrestamo(trabajadorId){
+  categoriasSugerencias = [...new Set(state.data.prestamos.map(p=>p.categoria).filter(Boolean))];
+  showModal(`
+    <p style="font-weight:600; font-size:16px; margin:0 0 12px;">Nuevo prestamo</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div><span class="label">Monto</span><input id="p-monto" type="number" step="0.01"></div>
+      <div><span class="label">Fecha</span><input id="p-fecha" type="date" value="${toISODate(new Date())}"></div>
+      <div style="grid-column:1/-1;"><span class="label">Categoria</span><input id="p-categoria" autocomplete="off" placeholder="ej. Adelanto de sueldo, Personal..." oninput="filtrarCategorias()"><div id="p-cat-sugerencias" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;"></div></div>
+      <div style="grid-column:1/-1;"><span class="label">Nota (opcional)</span><input id="p-nota" placeholder="ej. adelanto de sueldo"></div>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">
+      <button class="btn-ghost" onclick="abrirPrestamos('${trabajadorId}')">Cancelar</button>
+      <button class="btn" onclick="agregarPrestamo('${trabajadorId}')">Prestar</button>
+    </div>
+  `);
+}
+function abrirAbonar(trabajadorId){
+  const conSaldo = state.data.prestamos.filter(p=>p.trabajadorId===trabajadorId && saldoPrestamo(p.id)>0).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  if(conSaldo.length===0){
+    showModal(`
+      <p style="font-weight:600; font-size:16px; margin:0 0 8px;">Abonar a prestamo</p>
+      <p style="font-size:13px; color:var(--text2); margin:0 0 16px;">Este trabajador no tiene prestamos con saldo pendiente.</p>
+      <div style="display:flex; justify-content:flex-end;"><button class="btn-ghost" onclick="abrirPrestamos('${trabajadorId}')">Volver</button></div>
+    `);
+    return;
+  }
+  const opciones = conSaldo.map(p=>`<option value="${p.id}">${fmtDateShort(p.fecha)} — ${p.categoria?p.categoria+' — ':''}debe ${fmt(saldoPrestamo(p.id))}</option>`).join('');
+  showModal(`
+    <p style="font-weight:600; font-size:16px; margin:0 0 12px;">Abonar a prestamo</p>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div><span class="label">Prestamo</span><select id="ab-prestamo">${opciones}</select></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div><span class="label">Monto del abono</span><input id="ab-monto" type="number" step="0.01"></div>
+        <div><span class="label">Fecha</span><input id="ab-fecha" type="date" value="${toISODate(new Date())}"></div>
+      </div>
+      <label class="chk" style="font-size:13px;">
+        <input type="checkbox" id="ab-efectivo">
+        Me pagó en efectivo (no descontar de su sueldo)
+      </label>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">
+      <button class="btn-ghost" onclick="abrirPrestamos('${trabajadorId}')">Cancelar</button>
+      <button class="btn" onclick="registrarAbono('${trabajadorId}')">Abonar</button>
+    </div>
+  `);
+}
+function abrirHistorialPrestamos(trabajadorId){
+  const t = state.data.trabajadores.find(x=>x.id===trabajadorId);
+  if(!t) return;
+  const prestamos = state.data.prestamos.filter(p=>p.trabajadorId===trabajadorId).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  const filas = prestamos.map(p=>{
+    const saldo = saldoPrestamo(p.id);
+    const abonos = state.data.abonos.filter(a=>a.prestamoId===p.id).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+    const filasAbonos = abonos.map(a=>`
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--text2); padding:4px 0;">
+        <span>${fmtDateShort(a.fecha)} — abono de ${fmt(a.monto)}${a.efectivo?' <span class="badge" style="font-size:10px;">efectivo</span>':''}</span>
+        <button class="btn-danger" onclick="eliminarAbonoDesdePrestamos('${a.id}','${trabajadorId}')">Eliminar</button>
+      </div>
+    `).join('');
+    return `
+      <div class="card" style="margin-bottom:10px; padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; gap:8px;">
+          <span>${fmtDateShort(p.fecha)} — prestado ${fmt(p.monto)}${p.categoria?' — <span class="badge">'+p.categoria+'</span>':''}${p.nota?' ('+p.nota+')':''}</span>
+          <button class="btn-danger" onclick="eliminarPrestamo('${p.id}','${trabajadorId}')">Eliminar</button>
+        </div>
+        <div style="margin-top:6px; font-size:13px; color:${saldo>0?'var(--danger)':'var(--success)'};">
+          Saldo pendiente: <strong>${fmt(saldo)}</strong>
+        </div>
+        ${filasAbonos ? `<div style="margin-top:8px; border-top:1px solid var(--line); padding-top:6px;">${filasAbonos}</div>` : ''}
+      </div>
+    `;
+  }).join('') || '<p style="color:var(--text3); font-size:13px;">Sin prestamos registrados.</p>';
+  showModal(`
+    <p style="font-weight:600; font-size:16px; margin:0 0 12px;">Historial de prestamos — ${t.nombre}</p>
+    <div style="max-height:60vh; overflow-y:auto;">${filas}</div>
+    <div style="display:flex; justify-content:flex-end; margin-top:16px;"><button class="btn-ghost" onclick="abrirPrestamos('${trabajadorId}')">Volver</button></div>
+  `);
+}
+function agregarPrestamo(trabajadorId){
+  const monto = parseFloat(document.getElementById('p-monto').value);
+  const fecha = document.getElementById('p-fecha').value;
+  const nota = document.getElementById('p-nota').value.trim();
+  const categoria = document.getElementById('p-categoria').value.trim();
+  if(!monto){ showToast('Escribe el monto del prestamo.', true); return; }
+  if(!fecha){ showToast('Selecciona la fecha.', true); return; }
+  state.data.prestamos.push({ id: uid(), trabajadorId, monto, fecha, nota, categoria });
+  saveData();
+  showToast('Prestamo registrado.');
+  abrirPrestamos(trabajadorId);
+}
+function eliminarPrestamo(id, trabajadorId){
+  showConfirm('¿Eliminar este prestamo? Tambien se borraran sus abonos y los descuentos que generaron.', ()=>{
+    const abonosDelPrestamo = state.data.abonos.filter(a=>a.prestamoId===id);
+    const movIds = abonosDelPrestamo.map(a=>a.movimientoId).filter(Boolean);
+    state.data.movimientos = state.data.movimientos.filter(m=>!movIds.includes(m.id));
+    state.data.abonos = state.data.abonos.filter(a=>a.prestamoId!==id);
+    state.data.prestamos = state.data.prestamos.filter(p=>p.id!==id);
+    saveData();
+    abrirHistorialPrestamos(trabajadorId);
+  });
+}
+function eliminarAbonoDesdePrestamos(abonoId, trabajadorId){
+  showConfirm('¿Eliminar este abono? El saldo del prestamo volvera a subir.', ()=>{
+    eliminarAbonoConMovimiento(abonoId);
+    saveData();
+    abrirHistorialPrestamos(trabajadorId);
+  });
+}
+function registrarAbono(trabajadorId){
+  const prestamoId = document.getElementById('ab-prestamo').value;
+  const monto = parseFloat(document.getElementById('ab-monto').value);
+  const fecha = document.getElementById('ab-fecha').value;
+  const esEfectivo = !!document.getElementById('ab-efectivo').checked;
+  if(!monto){ showToast('Escribe el monto del abono.', true); return; }
+  if(!fecha){ showToast('Selecciona la fecha.', true); return; }
+  const saldo = saldoPrestamo(prestamoId);
+  if(monto > saldo){ showToast('El abono no puede ser mayor al saldo pendiente ('+fmt(saldo)+').', true); return; }
+  let movimientoId = null;
+  if(!esEfectivo){
+    const prestamo = state.data.prestamos.find(p=>p.id===prestamoId);
+    const conceptoId = conceptoAbonoId(prestamo ? prestamo.categoria : null);
+    movimientoId = uid();
+    state.data.movimientos.push({ id: movimientoId, trabajadorId, fecha, conceptoId, monto });
+  }
+  state.data.abonos.push({ id: uid(), prestamoId, trabajadorId, monto, fecha, movimientoId, efectivo: esEfectivo });
+  saveData();
+  showToast(esEfectivo ? 'Abono en efectivo registrado (no afecta su sueldo).' : 'Abono registrado.');
+  abrirPrestamos(trabajadorId);
+}
+
+// ---------- ASISTENCIA ----------
+function opcionesTipoDia(seleccionTipo, seleccionIncId){
+  let html = `<option value="trabajado" ${seleccionTipo==='trabajado'?'selected':''}>Dia trabajado</option>`;
+  if(state.data.incidencias.length>0){
+    html += `<optgroup label="Incidencia">`;
+    html += state.data.incidencias.map(inc => `<option value="inc:${inc.id}" ${seleccionTipo==='incidencia' && seleccionIncId===inc.id?'selected':''}>${inc.nombre}${inc.pagable?' (se paga)':' (no se paga)'}</option>`).join('');
+    html += `</optgroup>`;
+  }
+  return html;
+}
+function renderAsistencia(){
+  if(state.data.trabajadores.length===0) return `<div class="card" style="text-align:center; color:var(--text3); padding:32px;">Agrega primero a tus trabajadores desde Configuración.</div>`;
+  if(state.asistenciaView!=='detalle' || !state.selTrabAsistencia || !state.data.trabajadores.find(t=>t.id===state.selTrabAsistencia)){
+    return renderListaAsistenciaTrabajadores();
+  }
+  const t = state.data.trabajadores.find(x=>x.id===state.selTrabAsistencia);
+  return `
+    <button class="btn-ghost" style="margin-bottom:12px;" onclick="volverListaAsistencia()">‹ Volver al registro del dia</button>
+    <div class="card" style="border-left:4px solid var(--amber); margin-bottom:14px;">
+      <p style="font-size:12px; color:var(--text2); text-transform:uppercase; letter-spacing:.03em; margin:0 0 4px;">Trabajador</p>
+      <p style="font-size:20px; font-weight:700; margin:0 0 14px;">${t.nombre}</p>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div><span class="label">Fecha</span><input id="a-fecha" type="date" value="${fechaRegistro()}" oninput="actualizarExtraPreview(); actualizarDomingoNota();"></div>
+        <div style="grid-column:1/-1;"><span class="label">Tipo de dia</span><select id="a-tipo" onchange="actualizarTipoAsistencia()">${opcionesTipoDia('trabajado', null)}</select></div>
+      </div>
+      <div id="a-horas-block" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+        <div><span class="label">Hora entrada</span><input id="a-entrada" type="time" value="09:00" oninput="actualizarExtraPreview()"></div>
+        <div><span class="label">Hora salida</span><input id="a-salida" type="time" value="17:00" oninput="actualizarExtraPreview()"></div>
+      </div>
+      <p id="a-domingo-nota" style="font-size:13px; color:var(--amber); margin:10px 0 0; display:none;">Domingo es dia de descanso, no se necesita registrar.</p>
+      <p id="a-extra-nota" style="font-size:13px; color:var(--text2); margin:10px 0 0;">Horas extra calculadas automaticamente: <strong id="a-extra-preview" style="color:var(--amber);">${horasExtraDe('09:00','17:00')} h</strong></p>
+      <p id="a-incidencia-nota" style="font-size:13px; color:var(--text2); margin:10px 0 0; display:none;"></p>
+    </div>
+    <div class="card" style="border-left:4px solid var(--amber-dk); margin-bottom:14px;">
+      <p style="font-size:12px; color:var(--text2); text-transform:uppercase; letter-spacing:.03em; margin:0 0 8px;">Bonos y descuentos de este dia</p>
+      <div id="bd-lista"></div>
+      <button class="btn-ghost" id="bd-abrir" style="width:100%;" onclick="mostrarFormBD(true)">+ Agregar bono o descuento</button>
+      <div id="bd-form" style="display:none; margin-top:4px;">${formBonoDescuentoHTML()}</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn" id="a-btn-registrar" style="flex:1; min-width:140px;" onclick="agregarAsistencia()">Registrar dia</button>
+    </div>
+  `;
+}
+// ---------- REGISTRO RAPIDO (todos los trabajadores de un dia en una sola pantalla) ----------
+function fechaRegistro(){
+  if(!state.rapidoFecha) state.rapidoFecha = toISODate(new Date());
+  return state.rapidoFecha;
+}
+function cambiarFechaRapido(v){ if(v){ state.rapidoFecha = v; render(); } }
+function moverDiaRapido(dias){
+  const d = new Date(fechaRegistro()+'T00:00:00');
+  d.setDate(d.getDate()+dias);
+  if(d.getDay()===0) d.setDate(d.getDate()+(dias>0?1:-1)); // saltar domingo
+  state.rapidoFecha = toISODate(d);
+  render();
+}
+function renderListaAsistenciaTrabajadores(){
+  const fecha = fechaRegistro();
+  const domingo = esDomingo(fecha);
+  const nombreDia = new Date(fecha+'T00:00:00').toLocaleDateString('es-MX', {weekday:'long'});
+  let pendientes = 0;
+  const visibles = state.data.trabajadores.filter(t => activoEnFecha(t, fecha) || state.data.asistencia.some(a=>a.trabajadorId===t.id && a.fecha===fecha));
+  const filas = visibles.map(t => {
+    const registro = state.data.asistencia.find(a=>a.trabajadorId===t.id && a.fecha===fecha);
+    const acciones = `
+      <button class="btn-ghost" style="padding:6px 10px; font-size:15px;" onclick="abrirPrestamos('${t.id}')" title="Prestamos">💰</button>
+      <button class="btn-ghost" style="padding:6px 10px; font-size:13px;" onclick="abrirRegistroDia('${t.id}')" title="Registrar con bonos o descuentos">Bonos ›</button>`;
+    if(registro){
+      const detalle = registro.tipo==='trabajado' ? `${registro.horaEntrada||'--'} - ${registro.horaSalida||'--'}${registro.horasExtra?' · '+registro.horasExtra+' h extra':''}` : '';
+      return `
+      <div class="card" style="margin-bottom:10px; padding:12px 14px; border-left:4px solid var(--success);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span style="font-size:17px; font-weight:600;">${t.nombre}${badgeBaja(t)}</span>
+          <div style="display:flex; gap:6px;">${acciones}</div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px; font-size:13px;">
+          <span style="color:var(--success);">✓ ${etiquetaTipoDia(registro)} <span style="color:var(--text3);">${detalle}</span></span>
+          <button class="btn-sm" onclick="abrirEditarAsistencia('${registro.id}','rapido')">Editar</button>
+        </div>
+      </div>`;
+    }
+    pendientes++;
+    return `
+      <div class="card" id="r-card-${t.id}" style="margin-bottom:10px; padding:12px 14px; border-left:4px solid var(--amber);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <label class="chk" style="font-size:17px; font-weight:600;"><input type="checkbox" id="r-chk-${t.id}" checked onchange="actualizarFilaRapido('${t.id}')">${t.nombre}</label>
+          <div style="display:flex; gap:6px;">${acciones}</div>
+        </div>
+        <div id="r-campos-${t.id}" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; align-items:end;">
+          <div style="grid-column:1/-1;"><span class="label">Tipo de dia</span><select id="r-tipo-${t.id}" onchange="actualizarFilaRapido('${t.id}')">${opcionesTipoDia('trabajado', null)}</select></div>
+          <div class="r-horas-${t.id}"><span class="label">Entrada</span><input id="r-ent-${t.id}" type="time" value="09:00" oninput="actualizarFilaRapido('${t.id}')"></div>
+          <div class="r-horas-${t.id}"><span class="label">Salida</span><input id="r-sal-${t.id}" type="time" value="17:00" oninput="actualizarFilaRapido('${t.id}')"></div>
+        </div>
+        <p id="r-nota-${t.id}" style="font-size:12px; color:var(--text3); margin:6px 0 0;">Horas extra: 0 h</p>
+      </div>`;
+  }).join('');
+  return `
+    <div class="card" style="margin-bottom:14px; padding:12px;">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button class="btn-ghost" style="padding:8px 14px; font-size:18px; line-height:1;" onclick="moverDiaRapido(-1)" aria-label="Dia anterior">‹</button>
+        <div style="flex:1; text-align:center;">
+          <input type="date" value="${fecha}" onchange="cambiarFechaRapido(this.value)" style="text-align:center;">
+          <div style="font-size:13px; color:var(--text2); margin-top:4px; text-transform:capitalize;">${nombreDia}</div>
+        </div>
+        <button class="btn-ghost" style="padding:8px 14px; font-size:18px; line-height:1;" onclick="moverDiaRapido(1)" aria-label="Dia siguiente">›</button>
+      </div>
+    </div>
+    ${domingo ? `<div class="card" style="text-align:center; color:var(--amber); padding:24px;">Domingo es dia de descanso, no se necesita registrar.</div>` : `
+      <p style="font-size:13px; color:var(--text2); margin:0 0 12px;">Todos vienen marcados como trabajado de 9:00 a 17:00. Cambia solo a quien faltó o hizo horas extra, y desmarca a quien no quieras registrar todavía. Para bonos o descuentos usa <strong>Bonos ›</strong>.</p>
+      ${filas}
+      ${visibles.length===0 ? `<div class="card" style="text-align:center; color:var(--text3); padding:16px;">No hay trabajadores activos en esta fecha.</div>`
+        : pendientes>0 ? `<button class="btn" id="r-btn-registrar" style="width:100%; margin-top:6px; padding:14px;" onclick="registrarDiaRapido()">Registrar dia</button>`
+        : `<div class="card" style="text-align:center; color:var(--success); padding:16px;">✓ Todos los trabajadores ya tienen registrado este dia.</div>`}
+    `}
+  `;
+}
+function actualizarFilaRapido(id){
+  const marcado = document.getElementById('r-chk-'+id).checked;
+  const tipo = document.getElementById('r-tipo-'+id).value;
+  const nota = document.getElementById('r-nota-'+id);
+  document.getElementById('r-campos-'+id).style.opacity = marcado ? '1' : '0.4';
+  document.getElementById('r-card-'+id).style.borderLeftColor = marcado ? 'var(--amber)' : 'var(--line)';
+  document.querySelectorAll('.r-horas-'+id).forEach(el=> el.style.visibility = tipo==='trabajado' ? 'visible' : 'hidden');
+  if(!marcado){
+    nota.textContent = 'No se registrara';
+  } else if(tipo==='trabajado'){
+    nota.textContent = 'Horas extra: ' + horasExtraDe(document.getElementById('r-ent-'+id).value, document.getElementById('r-sal-'+id).value) + ' h';
+  } else {
+    const inc = state.data.incidencias.find(x=>x.id===tipo.slice(4));
+    nota.textContent = inc && inc.pagable ? 'Se le pagara el dia completo aunque no trabajo.' : 'No se le pagara este dia.';
+  }
+  const total = state.data.trabajadores.filter(t=>{ const c = document.getElementById('r-chk-'+t.id); return c && c.checked; }).length;
+  const btn = document.getElementById('r-btn-registrar');
+  if(btn){
+    btn.textContent = total>0 ? `Registrar dia (${total} ${total===1?'trabajador':'trabajadores'})` : 'Marca al menos un trabajador';
+    btn.disabled = total===0;
+    btn.style.opacity = total>0 ? '1' : '0.5';
+  }
+}
+function registrarDiaRapido(){
+  const fecha = fechaRegistro();
+  if(esDomingo(fecha)){ showToast('Domingo es dia de descanso.', true); return; }
+  const nuevos = [];
+  for(const t of state.data.trabajadores){
+    const chk = document.getElementById('r-chk-'+t.id);
+    if(!chk || !chk.checked) continue;
+    if(state.data.asistencia.some(a=>a.trabajadorId===t.id && a.fecha===fecha)) continue;
+    const tipo = document.getElementById('r-tipo-'+t.id).value;
+    if(tipo==='trabajado'){
+      const horaEntrada = document.getElementById('r-ent-'+t.id).value;
+      const horaSalida = document.getElementById('r-sal-'+t.id).value;
+      if(!horaEntrada || !horaSalida){ showToast('Falta la hora de entrada o salida de '+t.nombre+'.', true); return; }
+      nuevos.push({ id: uid(), trabajadorId: t.id, fecha, tipo:'trabajado', horaEntrada, horaSalida, horasExtra: horasExtraDe(horaEntrada, horaSalida), incidenciaId:null });
+    } else {
+      nuevos.push({ id: uid(), trabajadorId: t.id, fecha, tipo:'incidencia', horaEntrada:null, horaSalida:null, horasExtra:0, incidenciaId: tipo.slice(4) });
+    }
+  }
+  if(nuevos.length===0){ showToast('Marca al menos un trabajador.', true); return; }
+  state.data.asistencia.push(...nuevos);
+  saveData();
+  render();
+  showToast(`Dia registrado para ${nuevos.length} ${nuevos.length===1?'trabajador':'trabajadores'}.`);
+}
+function abrirRegistroDia(id){
+  state.selTrabAsistencia = id;
+  state.asistenciaView = 'detalle';
+  state.bdPendientes = [];
+  render();
+}
+function volverListaAsistencia(){
+  state.asistenciaView = 'lista';
+  state.bdPendientes = [];
+  render();
+}
+// Editar/eliminar dias y movimientos desde cualquier pantalla.
+// "vista" indica a donde regresar: 'detalle' (detalle de semana) o 'historial'.
+function refrescarVista(vista){
+  render();
+  if(vista==='detalle' && state.vistaDetalle){
+    const v = state.vistaDetalle;
+    abrirDetalleSemana(v.trabajadorId, v.lunesISO, v.sabadoISO);
+  } else if(vista==='historial' && state.vistaHistorial){
+    const v = state.vistaHistorial;
+    abrirHistorialAnual(v.trabajadorId, v.anio);
+  } else {
+    closeModal();
+  }
+}
+function eliminarDia(id, vista){
+  showConfirm('¿Eliminar este registro de asistencia?', ()=>{
+    state.data.asistencia = state.data.asistencia.filter(a => a.id !== id);
+    saveData();
+    refrescarVista(vista);
+    showToast('Registro eliminado.');
+  });
+}
+function eliminarMovimiento(id, vista){
+  showConfirm('¿Eliminar este movimiento?', ()=>{
+    eliminarMovimientoConAbono(id);
+    saveData();
+    refrescarVista(vista);
+    showToast('Movimiento eliminado.');
+  });
+}
+// Bonos/descuentos que se capturan en el registro del dia; se guardan junto con el dia al tocar "Registrar dia"
+function formBonoDescuentoHTML(){
+  const opcionesConcepto = state.data.conceptos.filter(c=>!c.esSistema).map(c => `<option value="${c.id}">${c.nombre} (${c.tipo})</option>`).join('');
+  return `
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div style="grid-column:1/-1;"><span class="label">Concepto</span><select id="pb-concepto" onchange="actualizarMontoPB()">${opcionesConcepto || '<option value="">Crea uno en Conceptos primero</option>'}</select></div>
+      <div id="pb-cantidad-wrap" style="display:none;"><span class="label">¿Cuántos son?</span><input id="pb-cantidad" type="number" step="1" min="0" value="0" oninput="recalcularMontoPB()"></div>
+      <div><span class="label">Monto</span><input id="pb-monto" type="number" step="0.01"></div>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+      <button class="btn-ghost" onclick="mostrarFormBD(false)">Cancelar</button>
+      <button class="btn" onclick="agregarBDPendiente()">Agregar</button>
+    </div>
+  `;
+}
+function mostrarFormBD(visible){
+  document.getElementById('bd-form').style.display = visible ? 'block' : 'none';
+  document.getElementById('bd-abrir').style.display = visible ? 'none' : 'block';
+  if(visible) actualizarMontoPB();
+}
+function pintarBDPendientes(){
+  const lista = document.getElementById('bd-lista');
+  if(!lista) return;
+  lista.innerHTML = state.bdPendientes.map((p, i)=>{
+    const c = state.data.conceptos.find(x=>x.id===p.conceptoId);
+    const esBono = c && c.tipo==='bono';
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); font-size:14px;">
+        <span>${c?c.nombre:'—'}</span>
+        <span style="display:flex; align-items:center; gap:8px;">
+          <strong style="color:${esBono?'var(--success)':'var(--danger)'};">${esBono?'+':'-'}${fmt(p.monto)}</strong>
+          <button class="btn-danger" onclick="quitarBDPendiente(${i})">Quitar</button>
+        </span>
+      </div>
+    `;
+  }).join('') + (state.bdPendientes.length ? '<div style="height:10px;"></div>' : '');
+}
+function agregarBDPendiente(){
+  const conceptoId = document.getElementById('pb-concepto').value;
+  const monto = parseFloat(document.getElementById('pb-monto').value);
+  if(!conceptoId){ showToast('Crea un concepto primero en Conceptos.', true); return; }
+  if(!monto){ showToast('Escribe el monto.', true); return; }
+  state.bdPendientes.push({ conceptoId, monto });
+  pintarBDPendientes();
+  mostrarFormBD(false);
+}
+function quitarBDPendiente(i){
+  state.bdPendientes.splice(i, 1);
+  pintarBDPendientes();
+}
+function actualizarMontoPB(){
+  const conceptoId = document.getElementById('pb-concepto').value;
+  const c = state.data.conceptos.find(x=>x.id===conceptoId);
+  const t = state.data.trabajadores.find(x=>x.id===state.selTrabAsistencia);
+  const montoInput = document.getElementById('pb-monto');
+  const cantWrap = document.getElementById('pb-cantidad-wrap');
+  const cantInput = document.getElementById('pb-cantidad');
+  if(!montoInput) return;
+  let unitario = '';
+  if(c){
+    if(c.porRango && t && t.rango && c.montosPorRango && c.montosPorRango[t.rango]!==undefined){
+      unitario = c.montosPorRango[t.rango];
+    } else {
+      unitario = c.montoDefault || '';
+    }
+  }
+  if(c && c.porCantidad){
+    cantWrap.style.display = 'block';
+    cantInput.value = 0;
+    montoInput.dataset.unitario = unitario;
+    montoInput.value = 0;
+  } else {
+    cantWrap.style.display = 'none';
+    montoInput.dataset.unitario = '';
+    montoInput.value = unitario;
+  }
+}
+function recalcularMontoPB(){
+  const montoInput = document.getElementById('pb-monto');
+  const unitario = parseFloat(montoInput.dataset.unitario || '0');
+  const cant = parseFloat(document.getElementById('pb-cantidad').value) || 0;
+  if(unitario) montoInput.value = (unitario * cant).toFixed(2);
+}
+function tipoDiaSeleccionado(){
+  const v = document.getElementById('a-tipo').value;
+  if(v==='trabajado') return { tipo:'trabajado', incidenciaId:null };
+  return { tipo:'incidencia', incidenciaId: v.slice(4) };
+}
+function actualizarTipoAsistencia(){
+  const sel = tipoDiaSeleccionado();
+  const horasBlock = document.getElementById('a-horas-block');
+  const extraNota = document.getElementById('a-extra-nota');
+  const incNota = document.getElementById('a-incidencia-nota');
+  if(sel.tipo==='trabajado'){
+    horasBlock.style.display = 'grid';
+    extraNota.style.display = 'block';
+    incNota.style.display = 'none';
+  } else {
+    horasBlock.style.display = 'none';
+    extraNota.style.display = 'none';
+    const inc = state.data.incidencias.find(x=>x.id===sel.incidenciaId);
+    incNota.style.display = 'block';
+    incNota.textContent = inc && inc.pagable ? 'Se le pagara el dia completo aunque no trabajo.' : 'No se le pagara este dia.';
+  }
+}
+function actualizarExtraPreview(){
+  const entrada = document.getElementById('a-entrada').value;
+  const salida = document.getElementById('a-salida').value;
+  document.getElementById('a-extra-preview').textContent = horasExtraDe(entrada, salida) + ' h';
+}
+function actualizarDomingoNota(){
+  const fecha = document.getElementById('a-fecha').value;
+  const nota = document.getElementById('a-domingo-nota');
+  const btn = document.getElementById('a-btn-registrar');
+  if(esDomingo(fecha)){
+    nota.style.display = 'block';
+    btn.style.opacity = '0.5';
+    btn.disabled = true;
+  } else {
+    nota.style.display = 'none';
+    btn.style.opacity = '1';
+    btn.disabled = false;
+  }
+}
+function agregarAsistencia(){
+  const trabajadorId = state.selTrabAsistencia;
+  const fecha = document.getElementById('a-fecha').value;
+  if(!fecha){ showToast('Selecciona la fecha.', true); return; }
+  if(esDomingo(fecha)){ showToast('Domingo es dia de descanso.', true); return; }
+  const pendientes = state.bdPendientes;
+  const guardarPendientes = ()=> pendientes.forEach(p=> state.data.movimientos.push({ id: uid(), trabajadorId, fecha, conceptoId: p.conceptoId, monto: p.monto }));
+  const yaExiste = state.data.asistencia.some(a => a.trabajadorId===trabajadorId && a.fecha===fecha);
+  if(yaExiste){
+    if(pendientes.length===0){ showToast('Ya hay un registro para ese trabajador en esa fecha.', true); return; }
+    // El dia ya estaba registrado: solo se agregan los bonos/descuentos a esa fecha
+    guardarPendientes();
+    saveData();
+    showToast('Ese dia ya estaba registrado. Se agregaron '+pendientes.length+' bono(s)/descuento(s).');
+    state.bdPendientes = [];
+    state.asistenciaView = 'lista';
+    render();
+    return;
+  }
+  const sel = tipoDiaSeleccionado();
+  if(sel.tipo==='trabajado'){
+    const horaEntrada = document.getElementById('a-entrada').value;
+    const horaSalida = document.getElementById('a-salida').value;
+    if(!horaEntrada || !horaSalida){ showToast('Escribe la hora de entrada y salida.', true); return; }
+    const horasExtra = horasExtraDe(horaEntrada, horaSalida);
+    state.data.asistencia.push({ id: uid(), trabajadorId, fecha, tipo:'trabajado', horaEntrada, horaSalida, horasExtra, incidenciaId:null });
+  } else {
+    state.data.asistencia.push({ id: uid(), trabajadorId, fecha, tipo:'incidencia', horaEntrada:null, horaSalida:null, horasExtra:0, incidenciaId: sel.incidenciaId });
+  }
+  guardarPendientes();
+  saveData();
+  showToast(pendientes.length ? 'Dia registrado con '+pendientes.length+' bono(s)/descuento(s).' : 'Dia registrado.');
+  state.bdPendientes = [];
+  state.asistenciaView = 'lista';
+  render();
+}
+function etiquetaTipoDia(a){
+  if(a.tipo==='trabajado') return 'Trabajado';
+  const inc = state.data.incidencias.find(x=>x.id===a.incidenciaId);
+  return inc ? inc.nombre : 'Incidencia';
+}
+function abrirEditarAsistencia(id, vista){
+  const a = state.data.asistencia.find(x=>x.id===id);
+  if(!a) return;
+  const opcionesTrab = state.data.trabajadores.map(t=>`<option value="${t.id}" ${t.id===a.trabajadorId?'selected':''}>${nombreConBaja(t)}</option>`).join('');
+  showModal(`
+    <p style="font-weight:600; font-size:15px; margin:0 0 12px;">Editar registro</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div><span class="label">Trabajador</span><select id="e-a-trab">${opcionesTrab}</select></div>
+      <div><span class="label">Fecha</span><input id="e-a-fecha" type="date" value="${a.fecha}"></div>
+      <div style="grid-column:1/-1;"><span class="label">Tipo de dia</span><select id="e-a-tipo" onchange="actualizarTipoEdicion()">${opcionesTipoDia(a.tipo, a.incidenciaId)}</select></div>
+    </div>
+    <div id="e-a-horas-block" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+      <div><span class="label">Entrada</span><input id="e-a-entrada" type="time" value="${a.horaEntrada||''}"></div>
+      <div><span class="label">Salida</span><input id="e-a-salida" type="time" value="${a.horaSalida||''}"></div>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">
+      <button class="btn-ghost" onclick="refrescarVista('${vista}')">Cancelar</button>
+      <button class="btn" onclick="guardarEdicionAsistencia('${id}','${vista}')">Guardar</button>
+    </div>
+  `);
+  actualizarTipoEdicion();
+}
+function tipoDiaSeleccionadoEdicion(){
+  const v = document.getElementById('e-a-tipo').value;
+  if(v==='trabajado') return { tipo:'trabajado', incidenciaId:null };
+  return { tipo:'incidencia', incidenciaId: v.slice(4) };
+}
+function actualizarTipoEdicion(){
+  const sel = tipoDiaSeleccionadoEdicion();
+  document.getElementById('e-a-horas-block').style.display = sel.tipo==='trabajado' ? 'grid' : 'none';
+}
+function guardarEdicionAsistencia(id, vista){
+  const a = state.data.asistencia.find(x=>x.id===id);
+  if(!a) return;
+  const fecha = document.getElementById('e-a-fecha').value;
+  const trabajadorId = document.getElementById('e-a-trab').value;
+  if(!fecha){ showToast('Selecciona la fecha.', true); return; }
+  if(esDomingo(fecha)){ showToast('Domingo es dia de descanso.', true); return; }
+  const duplicado = state.data.asistencia.some(x => x.id!==id && x.trabajadorId===trabajadorId && x.fecha===fecha);
+  if(duplicado){ showToast('Ya hay un registro para ese trabajador en esa fecha.', true); return; }
+  const sel = tipoDiaSeleccionadoEdicion();
+  a.trabajadorId = trabajadorId;
+  a.fecha = fecha;
+  a.tipo = sel.tipo;
+  if(sel.tipo==='trabajado'){
+    a.horaEntrada = document.getElementById('e-a-entrada').value;
+    a.horaSalida = document.getElementById('e-a-salida').value;
+    a.horasExtra = horasExtraDe(a.horaEntrada, a.horaSalida);
+    a.incidenciaId = null;
+  } else {
+    a.horaEntrada = null; a.horaSalida = null; a.horasExtra = 0;
+    a.incidenciaId = sel.incidenciaId;
+  }
+  saveData();
+  showToast('Registro actualizado.');
+  refrescarVista(vista);
+}
+
+// ---------- INCIDENCIAS ----------
+function abrirListaIncidencias(){
+  const filas = state.data.incidencias.map(inc => `
+    <tr>
+      <td>${inc.nombre}</td>
+      <td>
+        <label class="chk" style="font-size:13px;">
+          <input type="checkbox" ${inc.pagable?'checked':''} onchange="togglePagableIncidencia('${inc.id}', this.checked)">
+          Se paga
+        </label>
+      </td>
+      <td><button class="btn-danger" onclick="eliminarIncidencia('${inc.id}')">Eliminar</button></td>
+    </tr>
+  `).join('');
+  showModal(`
+    <p style="font-weight:600; font-size:15px; margin:0 0 12px;">Tipos de incidencia</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+      <input id="i-nombre" placeholder="Nombre (ej. Permiso sin goce)" style="flex:2; min-width:160px;">
+      <label class="chk"><input type="checkbox" id="i-pagable">Se paga el dia</label>
+      <button class="btn-ghost" onclick="agregarIncidencia()">Agregar</button>
+    </div>
+    <div style="max-height:50vh; overflow:auto;">
+      <table>
+        <thead><tr><th>Nombre</th><th>Pago</th><th></th></tr></thead>
+        <tbody>${filas || '<tr><td colspan="3" style="text-align:center; color:var(--text3); padding:16px;">Sin tipos todavia</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div style="display:flex; justify-content:flex-end; margin-top:16px;"><button class="btn-ghost" onclick="closeModal(); render();">Cerrar</button></div>
+  `);
+}
+function agregarIncidencia(){
+  const nombre = document.getElementById('i-nombre').value.trim();
+  const pagable = document.getElementById('i-pagable').checked;
+  if(!nombre){ showToast('Escribe el nombre del tipo de incidencia.', true); return; }
+  state.data.incidencias.push({ id: uid(), nombre, pagable });
+  saveData();
+  render();
+  showToast('Tipo agregado.');
+  abrirListaIncidencias();
+}
+function togglePagableIncidencia(id, valor){
+  const inc = state.data.incidencias.find(x=>x.id===id);
+  if(!inc) return;
+  inc.pagable = valor;
+  saveData();
+}
+function eliminarIncidencia(id){
+  showConfirm('¿Eliminar este tipo de incidencia? Los registros que lo usan quedaran sin tipo.', ()=>{
+    state.data.incidencias = state.data.incidencias.filter(x=>x.id!==id);
+    saveData();
+    render();
+    abrirListaIncidencias();
+  });
+}
+
+// ---------- CONCEPTOS ----------
+function actualizarCancelaFaltaVisible(){
+  const sel = document.getElementById('c-tipo');
+  const wrap = document.getElementById('c-cancela-wrap');
+  if(!sel || !wrap) return;
+  wrap.style.display = sel.value==='bono' ? 'flex' : 'none';
+}
+function agregarConcepto(){
+  const nombre = document.getElementById('c-nombre').value.trim();
+  const tipo = document.getElementById('c-tipo').value;
+  const cancelaConFalta = tipo==='bono' && document.getElementById('c-cancela').checked;
+  const montoDefault = parseFloat(document.getElementById('c-monto').value) || null;
+  const porCantidad = document.getElementById('c-porcantidad').checked;
+  const porRango = document.getElementById('c-porrango').checked;
+  let montosPorRango = null;
+  if(porRango){
+    montosPorRango = {};
+    RANGOS.forEach(r=>{ montosPorRango[r.id] = parseFloat(document.getElementById('c-rango-'+r.id).value) || 0; });
+  }
+  if(!nombre){ showToast('Escribe el nombre del concepto.', true); return; }
+  state.data.conceptos.push({ id: uid(), nombre, tipo, cancelaConFalta, montoDefault, porCantidad, porRango, montosPorRango });
+  saveData();
+  render();
+  showToast('Concepto agregado.');
+  abrirListaConceptos();
+}
+function actualizarMontoDefaultConcepto(id, valor){
+  const c = state.data.conceptos.find(x=>x.id===id);
+  if(!c) return;
+  c.montoDefault = parseFloat(valor) || null;
+  saveData();
+}
+function actualizarMontoRangoConcepto(id, rango, valor){
+  const c = state.data.conceptos.find(x=>x.id===id);
+  if(!c) return;
+  if(!c.montosPorRango) c.montosPorRango = montosRangoVacios();
+  c.montosPorRango[rango] = parseFloat(valor) || 0;
+  saveData();
+}
+function togglePorCantidadConcepto(id, valor){
+  const c = state.data.conceptos.find(x=>x.id===id);
+  if(!c) return;
+  c.porCantidad = valor;
+  saveData();
+}
+function togglePorRangoConcepto(id, valor){
+  const c = state.data.conceptos.find(x=>x.id===id);
+  if(!c) return;
+  c.porRango = valor;
+  if(valor && !c.montosPorRango) c.montosPorRango = montosRangoVacios();
+  saveData();
+  abrirListaConceptos();
+}
+function actualizarPorRangoVisible(){
+  const chk = document.getElementById('c-porrango');
+  const wrap = document.getElementById('c-rango-wrap');
+  if(!chk || !wrap) return;
+  wrap.style.display = chk.checked ? 'grid' : 'none';
+}
+function abrirListaConceptos(){
+  const filas = state.data.conceptos.map(c => `
+    <tr>
+      <td>${c.nombre}${c.esSistema?' <span class="badge">automatico</span>':''}</td>
+      <td style="color:${c.tipo==='bono'?'var(--success)':'var(--danger)'};">${c.tipo}</td>
+      <td>${c.esSistema ? '—' : (c.porRango ? `
+        <div style="display:flex; flex-direction:column; gap:3px;">
+          ${RANGOS.map(r=>`<input type="number" step="0.01" value="${(c.montosPorRango&&c.montosPorRango[r.id])||''}" placeholder="${r.nombre}" style="width:80px; font-size:12px;" onchange="actualizarMontoRangoConcepto('${c.id}','${r.id}',this.value)">`).join('')}
+        </div>
+      ` : `<input type="number" step="0.01" value="${c.montoDefault||''}" placeholder="—" style="width:90px;" onchange="actualizarMontoDefaultConcepto('${c.id}', this.value)">`)}</td>
+      <td>${c.esSistema ? '—' : `<label class="chk" style="font-size:12px;"><input type="checkbox" ${c.porRango?'checked':''} onchange="togglePorRangoConcepto('${c.id}', this.checked)">Por rango</label>`}</td>
+      <td>${c.esSistema ? '—' : `<input type="checkbox" ${c.porCantidad?'checked':''} onchange="togglePorCantidadConcepto('${c.id}', this.checked)">`}</td>
+      <td>${c.tipo==='bono' ? `<label class="chk" style="font-size:12px;"><input type="checkbox" ${c.cancelaConFalta?'checked':''} onchange="toggleCancelaConcepto('${c.id}', this.checked)">Cancela con falta</label>` : '—'}</td>
+      <td>${c.esSistema ? '<span style="color:var(--text3); font-size:12px;">se usa desde Prestamos</span>' : `<button class="btn-danger" onclick="eliminarConcepto('${c.id}')">Eliminar</button>`}</td>
+    </tr>
+  `).join('');
+  showModal(`
+    <p style="font-weight:600; font-size:15px; margin:0 0 12px;">Conceptos de bono y descuento</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+      <input id="c-nombre" placeholder="Nombre del concepto nuevo" style="flex:2; min-width:140px;">
+      <select id="c-tipo" style="flex:1; min-width:110px;" onchange="actualizarCancelaFaltaVisible()">
+        <option value="bono">Bono</option>
+        <option value="descuento">Descuento</option>
+      </select>
+      <input id="c-monto" type="number" step="0.01" placeholder="Monto por defecto" style="flex:1; min-width:110px;">
+      <button class="btn-ghost" onclick="agregarConcepto()">Agregar</button>
+    </div>
+    <label class="chk" id="c-cancela-wrap" style="margin-bottom:8px;">
+      <input type="checkbox" id="c-cancela">
+      Cancelar este bono si hay una falta esa semana
+    </label>
+    <label class="chk" style="margin-bottom:8px;">
+      <input type="checkbox" id="c-porcantidad">
+      Al registrarlo, preguntar cuántos son y multiplicar el monto
+    </label>
+    <label class="chk" style="margin-bottom:8px;">
+      <input type="checkbox" id="c-porrango" onchange="actualizarPorRangoVisible()">
+      El monto depende del rango del trabajador (${RANGOS.map(r=>r.nombre.toLowerCase()).join('/')})
+    </label>
+    <div id="c-rango-wrap" style="display:none; grid-template-columns:repeat(${RANGOS.length}, 1fr); gap:8px; margin-bottom:14px;">
+      ${RANGOS.map(r=>`<div><span class="label">${r.nombre}</span><input id="c-rango-${r.id}" type="number" step="0.01" placeholder="0"></div>`).join('')}
+    </div>
+    <div style="max-height:50vh; overflow:auto;">
+      <table>
+        <thead><tr><th>Nombre</th><th>Tipo</th><th>Monto</th><th>Rango</th><th>Cant.</th><th>Regla</th><th></th></tr></thead>
+        <tbody>${filas || '<tr><td colspan="7" style="text-align:center; color:var(--text3); padding:16px;">Sin conceptos todavia</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div style="display:flex; justify-content:flex-end; margin-top:16px;"><button class="btn-ghost" onclick="closeModal()">Cerrar</button></div>
+  `);
+}
+function toggleCancelaConcepto(id, valor){
+  const c = state.data.conceptos.find(x=>x.id===id);
+  if(!c) return;
+  c.cancelaConFalta = valor;
+  saveData();
+}
+function eliminarConcepto(id){
+  showConfirm('¿Eliminar este concepto? Tambien se borraran los movimientos que lo usan.', ()=>{
+    state.data.conceptos = state.data.conceptos.filter(c=>c.id!==id);
+    state.data.movimientos = state.data.movimientos.filter(m=>m.conceptoId!==id);
+    saveData(); render();
+    abrirListaConceptos();
+  });
+}
+function abrirEditarMovimiento(id, vista){
+  const m = state.data.movimientos.find(x=>x.id===id);
+  if(!m) return;
+  // Si el descuento viene de un abono a prestamo, solo se puede cambiar monto y fecha (y se actualiza el abono)
+  const abono = state.data.abonos.find(a=>a.movimientoId===id);
+  const bloqueado = abono ? 'disabled' : '';
+  const opcionesTrab = state.data.trabajadores.map(t=>`<option value="${t.id}" ${t.id===m.trabajadorId?'selected':''}>${nombreConBaja(t)}</option>`).join('');
+  const opcionesConcepto = state.data.conceptos.filter(c=>!c.esSistema || c.id===m.conceptoId).map(c=>`<option value="${c.id}" ${c.id===m.conceptoId?'selected':''}>${c.nombre} (${c.tipo})</option>`).join('');
+  showModal(`
+    <p style="font-weight:600; font-size:15px; margin:0 0 12px;">Editar movimiento</p>
+    ${abono ? '<p style="font-size:12px; color:var(--text2); margin:0 0 10px;">Este descuento es un abono a préstamo. Al cambiar el monto o la fecha también se actualiza el abono.</p>' : ''}
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div><span class="label">Trabajador</span><select id="e-m-trab" ${bloqueado}>${opcionesTrab}</select></div>
+      <div><span class="label">Fecha</span><input id="e-m-fecha" type="date" value="${m.fecha}"></div>
+      <div style="grid-column:1/-1;"><span class="label">Concepto</span><select id="e-m-concepto" ${bloqueado}>${opcionesConcepto}</select></div>
+      <div style="grid-column:1/-1;"><span class="label">Monto</span><input id="e-m-monto" type="number" step="0.01" value="${m.monto}"></div>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">
+      <button class="btn-ghost" onclick="refrescarVista('${vista}')">Cancelar</button>
+      <button class="btn" onclick="guardarEdicionMovimiento('${id}','${vista}')">Guardar</button>
+    </div>
+  `);
+}
+function guardarEdicionMovimiento(id, vista){
+  const m = state.data.movimientos.find(x=>x.id===id);
+  if(!m) return;
+  const monto = parseFloat(document.getElementById('e-m-monto').value);
+  const fecha = document.getElementById('e-m-fecha').value;
+  if(!monto){ showToast('Escribe un monto valido.', true); return; }
+  if(!fecha){ showToast('Selecciona la fecha.', true); return; }
+  const abono = state.data.abonos.find(a=>a.movimientoId===id);
+  if(abono){
+    const maximo = saldoPrestamo(abono.prestamoId) + abono.monto;
+    if(monto > maximo){ showToast('El abono no puede ser mayor al saldo pendiente ('+fmt(maximo)+').', true); return; }
+    abono.monto = monto;
+    abono.fecha = fecha;
+  } else {
+    m.trabajadorId = document.getElementById('e-m-trab').value;
+    m.conceptoId = document.getElementById('e-m-concepto').value;
+  }
+  m.fecha = fecha;
+  m.monto = monto;
+  saveData();
+  showToast('Movimiento actualizado.');
+  refrescarVista(vista);
+}
+
+// ---------- CIERRE SEMANAL ----------
+function renderCierre(){
+  if(!state.cierreFecha) state.cierreFecha = toISODate(new Date());
+  const { lunesISO, sabadoISO } = semanaDe(state.cierreFecha);
+
+  // Los dados de baja solo aparecen en las semanas en que todavia trabajaban o en las que tienen algo registrado
+  const visibles = state.data.trabajadores.filter(t => {
+    if(activoEnSemana(t, lunesISO)) return true;
+    const c = calcularSemana(t.id, lunesISO, sabadoISO);
+    return c.asis.length>0 || c.movs.length>0;
+  });
+  // "Semana completa" solo exige 6 dias a quien siguio activo toda la semana
+  const deSemanaCompleta = visibles.filter(t => !t.fechaBaja || t.fechaBaja >= sabadoISO);
+  const todosCompletos = deSemanaCompleta.length>0 && deSemanaCompleta.every(t => calcularSemana(t.id, lunesISO, sabadoISO).diasContados >= 6);
+
+  const cards = visibles.map(t => {
+    const calc = calcularSemana(t.id, lunesISO, sabadoISO);
+    const incResumen = calc.incidenciasResumen.length>0 ? calc.incidenciasResumen.map(r=>`<span class="badge">${r.nombre} x${r.cantidad}</span>`).join(' ') : '';
+    const saldoPrestamoTrab = saldoTotalTrabajador(t.id);
+    return `
+    <div class="card" onclick="abrirDetalleSemana('${t.id}', '${lunesISO}', '${sabadoISO}')" style="cursor:pointer; margin-bottom:14px; border-left:4px solid ${calc.diasContados>=6?'var(--success)':'var(--amber)'}; padding:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
+        <span style="font-size:19px; font-weight:700;">${t.nombre}${badgeBaja(t)}</span>
+        <span class="badge" style="background:${calc.diasContados>=6?'var(--success-bg)':'var(--amber-bg)'}; border-color:${calc.diasContados>=6?'var(--success)':'var(--amber)'}; color:${calc.diasContados>=6?'var(--success)':'var(--amber)'}; font-weight:600;">${calc.diasContados} dias${calc.diasContados>=6?' ✓':''}</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <span class="badge" style="padding:8px 12px; font-size:13px;">H. extra <strong style="color:var(--text); font-size:15px; margin-left:4px;">${calc.horasExtra} h</strong></span>
+        <span class="badge" style="padding:8px 12px; font-size:13px;">Total <strong style="color:var(--text); font-size:15px; margin-left:4px;">${fmt(calc.total)}</strong></span>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+        <span>Bonos${calc.bonosCancelados>0?` <span style="color:var(--text3);">(−${fmt(calc.bonosCancelados)} cancelado)</span>`:''}</span>
+        <strong style="color:var(--success);">+${fmt(calc.bonos)}</strong>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:10px;">
+        <span>Descuentos</span>
+        <strong style="color:var(--danger);">-${fmt(calc.descuentos)}</strong>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--text3); margin-bottom:${incResumen?'8px':'0'};">
+        <span>Saldo préstamo</span>
+        <strong style="color:${saldoPrestamoTrab>0?'var(--danger)':'var(--text3)'};">${saldoPrestamoTrab>0?fmt(saldoPrestamoTrab):'—'}</strong>
+      </div>
+      ${incResumen ? `<div style="margin-bottom:10px;">${incResumen}</div>` : ''}
+      <button class="btn-ghost" style="width:100%;" onclick="event.stopPropagation(); descargarPDF('${t.id}', '${lunesISO}', '${sabadoISO}')">Imprimir / PDF</button>
+    </div>
+  `;
+  }).join('');
+
+  const esSemanaActual = lunesISO === semanaDe(toISODate(new Date())).lunesISO;
+  return `
+    <div class="card" style="margin-bottom:16px; padding:12px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <button class="btn-ghost" style="padding:8px 14px; font-size:18px; line-height:1;" onclick="moverSemanaCierre(-1)" aria-label="Semana anterior">‹</button>
+        <div style="text-align:center; flex:1;">
+          <div style="font-weight:700; font-size:16px; ${esSemanaActual?'color:var(--amber);':''}">Semana ${numeroSemana(lunesISO)}${esSemanaActual?' (actual)':''}</div>
+          <div style="font-size:13px; color:var(--text2);">${fmtDateShort(lunesISO)} — ${fmtDateShort(sabadoISO)} · se paga el sabado</div>
+        </div>
+        <button class="btn-ghost" style="padding:8px 14px; font-size:18px; line-height:1;" onclick="moverSemanaCierre(1)" aria-label="Semana siguiente">›</button>
+      </div>
+      ${esSemanaActual ? '' : `<button class="btn-ghost" style="width:100%; margin-top:10px;" onclick="irSemanaActual()">Ir a la semana actual</button>`}
+    </div>
+    ${todosCompletos ? `<div class="card" style="margin-bottom:16px; border-color:var(--success);"><p style="margin:0; font-size:13px; color:var(--success); font-weight:600;">Semana completa: los 6 dias estan registrados para todos. Ya puedes imprimir los recibos.</p></div>` : ''}
+    ${cards || '<div class="card" style="text-align:center; color:var(--text3); padding:32px;">Agrega trabajadores primero</div>'}
+    <button class="btn-ghost" style="width:100%; margin-top:6px;" onclick="abrirHistorialAnual()">Historial anual</button>
+  `;
+}
+// Numero de semana del año segun su sabado de pago (la semana 1 es la primera que se paga en el año)
+function numeroSemana(lunesISO){
+  const sabado = new Date(lunesISO+'T00:00:00'); sabado.setDate(sabado.getDate()+5);
+  const anio = sabado.getFullYear();
+  const inicio = mondayOf(anio+'-01-01');
+  const sabadoInicio = new Date(inicio); sabadoInicio.setDate(sabadoInicio.getDate()+5);
+  if(sabadoInicio.getFullYear() < anio) inicio.setDate(inicio.getDate()+7);
+  const lunes = new Date(lunesISO+'T00:00:00');
+  return Math.round((lunes - inicio) / (7*24*60*60*1000)) + 1;
+}
+function moverSemanaCierre(semanas){
+  const d = mondayOf(state.cierreFecha);
+  d.setDate(d.getDate() + 7*semanas);
+  state.cierreFecha = toISODate(d);
+  render();
+}
+function irSemanaActual(){ state.cierreFecha = toISODate(new Date()); render(); }
+
+function abrirDetalleSemana(trabajadorId, lunesISO, sabadoISO){
+  const t = state.data.trabajadores.find(x=>x.id===trabajadorId);
+  if(!t) return;
+  state.vistaDetalle = { trabajadorId, lunesISO, sabadoISO };
+  const calc = calcularSemana(trabajadorId, lunesISO, sabadoISO);
+  const filasAsis = [...calc.asis].sort((a,b)=> a.fecha.localeCompare(b.fecha)).map(a=>{
+    const etiqueta = etiquetaTipoDia(a);
+    const horario = a.tipo==='trabajado' ? (a.horaEntrada||'--')+' - '+(a.horaSalida||'--') : '—';
+    const extra = a.tipo==='trabajado' ? (a.horasExtra||0)+' h' : '—';
+    const monto = montoDia(t, a);
+    return `<tr><td>${fmtDateShort(a.fecha)}</td><td>${etiqueta}</td><td>${horario}</td><td>${extra}</td><td style="color:${monto>0?'var(--success)':'var(--text3)'};">${fmt(monto)}</td><td style="white-space:nowrap;">
+      <button class="btn-sm" onclick="abrirEditarAsistencia('${a.id}','detalle')">Editar</button>
+      <button class="btn-danger" onclick="eliminarDia('${a.id}','detalle')">Eliminar</button>
+    </td></tr>`;
+  }).join('') || '<tr><td colspan="6" style="text-align:center; color:var(--text3);">Sin dias registrados</td></tr>';
+  const filasMov = [...calc.movs].sort((a,b)=> a.fecha.localeCompare(b.fecha)).map(m=>{
+    const c = state.data.conceptos.find(x=>x.id===m.conceptoId);
+    const esBono = c && c.tipo==='bono';
+    const cancelado = esBono && c.cancelaConFalta && calc.hayFaltaSemana;
+    return `<tr><td>${fmtDateShort(m.fecha)}</td><td>${c?c.nombre:'—'}${cancelado?' <span style="color:var(--text3); font-size:11px;">(cancelado)</span>':''}</td><td style="color:${esBono?'var(--success)':'var(--danger)'};">${esBono?'+':'-'}${fmt(m.monto)}</td><td style="white-space:nowrap;">
+      <button class="btn-sm" onclick="abrirEditarMovimiento('${m.id}','detalle')">Editar</button>
+      <button class="btn-danger" onclick="eliminarMovimiento('${m.id}','detalle')">Eliminar</button>
+    </td></tr>`;
+  }).join('') || '<tr><td colspan="4" style="text-align:center; color:var(--text3);">Sin movimientos</td></tr>';
+
+  const prestamosSemana = state.data.prestamos.filter(p=>p.trabajadorId===trabajadorId && p.fecha>=lunesISO && p.fecha<=sabadoISO);
+  const filasPrestamosSemana = prestamosSemana.map(p=>`
+    <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; padding:4px 0;">
+      <span>${fmtDateShort(p.fecha)} — ${fmt(p.monto)}${p.categoria?' ('+p.categoria+')':''}</span>
+      <button class="btn-sm" onclick="closeModal(); abrirPrestamos('${trabajadorId}')">Ver prestamo</button>
+    </div>
+  `).join('');
+
+  showModal(`
+    <p style="font-weight:600; font-size:16px; margin:0 0 2px;">${t.nombre}</p>
+    <p style="font-size:12px; color:var(--text2); margin:0 0 14px;">Semana ${fmtDateShort(lunesISO)} — ${fmtDateShort(sabadoISO)}</p>
+    ${t.fechaBaja ? `<p style="font-size:13px; color:var(--danger); font-weight:600; margin:-6px 0 14px;">${textoBaja(t)}</p>` : ''}
+    ${(()=>{ const porCat = saldoPorCategoriaTrabajador(trabajadorId); const cats = Object.keys(porCat); return cats.length>0 ? `<div style="margin:0 0 14px;"><p style="font-size:12px; color:var(--text2); margin:0 0 4px; text-transform:uppercase;">Saldo pendiente de prestamo por tipo</p>${cats.map(c=>`<p style="font-size:13px; color:var(--danger); margin:0;">${c}: <strong>${fmt(porCat[c])}</strong></p>`).join('')}</div>` : ''; })()}
+    ${(()=>{ const vac = calcularVacaciones(trabajadorId); return vac.tieneFecha && vac.aniosCompletos>=1 ? `<p style="font-size:13px; color:var(--text2); margin:0 0 14px;">Vacaciones disponibles: <strong style="color:var(--text);">${vac.diasDisponibles} de ${vac.diasCorrespondientes}</strong></p>` : ''; })()}
+
+    <p style="font-size:12px; font-weight:600; color:var(--text2); margin:14px 0 6px; text-transform:uppercase;">Dias</p>
+    <div style="overflow-x:auto;"><table class="tabla-detalle"><thead><tr><th>Fecha</th><th>Tipo</th><th>Horario</th><th>Extra</th><th>Monto</th><th></th></tr></thead><tbody>${filasAsis}</tbody></table></div>
+
+    <p style="font-size:12px; font-weight:600; color:var(--text2); margin:14px 0 6px; text-transform:uppercase;">Bonos y descuentos</p>
+    <div style="overflow-x:auto;"><table class="tabla-detalle"><thead><tr><th>Fecha</th><th>Concepto</th><th>Monto</th><th></th></tr></thead><tbody>${filasMov}</tbody></table></div>
+
+    ${filasPrestamosSemana ? `<p style="font-size:12px; font-weight:600; color:var(--text2); margin:14px 0 6px; text-transform:uppercase;">Prestamos otorgados esta semana</p>${filasPrestamosSemana}` : ''}
+
+    <div style="margin-top:16px; border-top:1px solid var(--line); padding-top:12px; font-size:13px;">
+      <div style="display:flex; justify-content:space-between; padding:3px 0;"><span>Sueldo base (${calc.diasTrabajados + calc.diasIncidenciaPagada} dias x ${fmt(t.sueldoDiario)})</span><strong>${fmt(calc.sueldoBase)}</strong></div>
+      <div style="display:flex; justify-content:space-between; padding:3px 0;"><span>Horas extra doble (${calc.horasExtra} h)</span><strong>${fmt(calc.pagoHorasExtra)}</strong></div>
+      <div style="display:flex; justify-content:space-between; padding:3px 0;"><span>Bonos${calc.bonosCancelados>0?' (−'+fmt(calc.bonosCancelados)+' cancelado por falta)':''}</span><strong style="color:var(--success);">+${fmt(calc.bonos)}</strong></div>
+      <div style="display:flex; justify-content:space-between; padding:3px 0;"><span>Descuentos</span><strong style="color:var(--danger);">-${fmt(calc.descuentos)}</strong></div>
+      <div style="display:flex; justify-content:space-between; padding:8px 0 0; margin-top:6px; border-top:1px solid var(--line); font-size:15px;"><span>Total a pagar</span><strong>${fmt(calc.total)}</strong></div>
+    </div>
+
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">
+      <button class="btn-ghost" onclick="closeModal()">Cerrar</button>
+      <button class="btn" onclick="descargarPDF('${trabajadorId}','${lunesISO}','${sabadoISO}')">Imprimir / PDF</button>
+    </div>
+  `, true);
+}
+
+function calcularSemana(trabajadorId, lunesISO, domingoISO){
+  const t = state.data.trabajadores.find(x=>x.id===trabajadorId);
+  const asis = state.data.asistencia.filter(a => a.trabajadorId===trabajadorId && a.fecha>=lunesISO && a.fecha<=domingoISO);
+  const movs = state.data.movimientos.filter(m => m.trabajadorId===trabajadorId && m.fecha>=lunesISO && m.fecha<=domingoISO);
+
+  const trabajados = asis.filter(a=>a.tipo==='trabajado');
+  const incidenciaRegistros = asis.filter(a=>a.tipo==='incidencia');
+
+  const diasTrabajados = trabajados.length;
+  const horasExtra = trabajados.reduce((s,a)=> s + (a.horasExtra||0), 0);
+  const valorHora = t ? t.sueldoDiario/8 : 0;
+  const pagoHorasExtra = horasExtra * valorHora * 2;
+
+  let diasIncidenciaPagada = 0, diasIncidenciaNoPagada = 0;
+  const conteoIncidencias = {};
+  incidenciaRegistros.forEach(a=>{
+    const inc = state.data.incidencias.find(x=>x.id===a.incidenciaId);
+    if(inc && inc.pagable) diasIncidenciaPagada++; else diasIncidenciaNoPagada++;
+    const nombre = inc ? inc.nombre : 'Sin tipo';
+    conteoIncidencias[nombre] = (conteoIncidencias[nombre]||0) + 1;
+  });
+  const incidenciasResumen = Object.keys(conteoIncidencias).map(nombre=>({ nombre, cantidad: conteoIncidencias[nombre] }));
+
+  let bonos = 0, descuentos = 0, bonosCancelados = 0;
+  const hayFaltaSemana = hayFaltaEnRango(trabajadorId, lunesISO, domingoISO);
+  movs.forEach(m=>{
+    const c = state.data.conceptos.find(x=>x.id===m.conceptoId);
+    if(c && c.tipo==='bono'){
+      if(c.cancelaConFalta && hayFaltaSemana){ bonosCancelados += m.monto; }
+      else{ bonos += m.monto; }
+    }
+    if(c && c.tipo==='descuento') descuentos += m.monto;
+  });
+
+  const diasPagados = diasTrabajados + diasIncidenciaPagada;
+  const diasContados = diasTrabajados + diasIncidenciaPagada + diasIncidenciaNoPagada;
+  const sueldoBase = t ? diasPagados * t.sueldoDiario : 0;
+  const total = sueldoBase + pagoHorasExtra + bonos - descuentos;
+
+  return { diasTrabajados, diasIncidenciaPagada, diasIncidenciaNoPagada, diasContados, horasExtra, pagoHorasExtra, bonos, descuentos, bonosCancelados, hayFaltaSemana, sueldoBase, total, asis, movs, valorHora, incidenciasResumen };
+}
+
+function generarReciboHTML(t, lunesISO, domingoISO, calc){
+  const filasAsis = [...calc.asis].sort((a,b)=> a.fecha.localeCompare(b.fecha)).map(a => {
+    const etiqueta = etiquetaTipoDia(a);
+    const horario = a.tipo==='trabajado' ? (a.horaEntrada||'--')+' - '+(a.horaSalida||'--') : '—';
+    const extra = a.tipo==='trabajado' ? (a.horasExtra||0)+' h' : '—';
+    return `<tr><td>${fmtDateShort(a.fecha)}</td><td>${etiqueta}</td><td>${horario}</td><td>${extra}</td></tr>`;
+  }).join('') || '<tr><td colspan="4">Sin dias registrados</td></tr>';
+  const filasMov = [...calc.movs].sort((a,b)=> a.fecha.localeCompare(b.fecha)).map(m=>{
+    const c = state.data.conceptos.find(x=>x.id===m.conceptoId);
+    const esBono = c && c.tipo==='bono';
+    return `<tr><td>${fmtDateShort(m.fecha)}</td><td>${c?c.nombre:'—'}</td><td>${esBono?'+':'-'}${fmt(m.monto)}</td></tr>`;
+  }).join('') || '<tr><td colspan="3">Sin movimientos</td></tr>';
+  const abonosSemana = state.data.abonos.filter(a=>a.trabajadorId===t.id && a.fecha>=lunesISO && a.fecha<=domingoISO).sort((a,b)=> a.fecha.localeCompare(b.fecha));
+  const filasAbonos = abonosSemana.map(a=>`<tr><td>${fmtDateShort(a.fecha)}</td><td>${fmt(a.monto)}</td><td>${a.efectivo?'Efectivo (no descontado)':'Descontado de nomina'}</td></tr>`).join('');
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Recibo ${t.nombre}</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif; color:#1a1a1a; padding:32px; max-width:600px; margin:0 auto;}
+    .header{display:flex; align-items:center; gap:16px; margin-bottom:8px;}
+    .header img{width:80px; height:auto;}
+    h1{font-size:25px; margin:0;}
+    p{margin:0 0 4px; font-size:18px; color:#444;}
+    table{width:100%; border-collapse:collapse; margin:16px 0; font-size:18px;}
+    th,td{text-align:left; padding:6px 4px; border-bottom:1px solid #ddd;}
+    th{color:#777; font-weight:600;}
+    .total-row td{border-top:2px solid #1a1a1a; font-weight:700; font-size:21px; padding-top:10px;}
+    .section-title{font-size:18px; font-weight:700; margin:20px 0 4px; text-transform:uppercase; letter-spacing:.03em; color:#555;}
+    @media print{ body{padding:0;} }
+  </style></head><body>
+    <div class="header">
+      <img src="data:image/jpeg;base64,${LOGO_JPEG_B64}" alt="GRIMAR AUTOCRISTALES">
+      <div>
+        <h1>GRIMAR AUTOCRISTALES</h1>
+        <p>Recibo semanal</p>
+      </div>
+    </div>
+    <p>Trabajador: <strong>${t.nombre}</strong>${(()=>{ const v=calcularVacaciones(t.id); return v.tieneFecha && v.aniosCompletos>=1 ? ' <span style="font-size:14px; color:#666;">(Vacaciones: '+v.diasDisponibles+' de '+v.diasCorrespondientes+' dias)</span>' : ''; })()}</p>
+    <p>Semana: ${fmtDateShort(lunesISO)} — ${fmtDateShort(domingoISO)} (se paga el sabado)</p>
+    ${t.fechaBaja ? `<p style="color:#c0392b; font-weight:700;">${textoBaja(t)}</p>` : ''}
+    <div class="section-title">Dias</div>
+    <table><thead><tr><th>Fecha</th><th>Tipo</th><th>Horario</th><th>Extra</th></tr></thead><tbody>${filasAsis}</tbody></table>
+    <div class="section-title">Bonos y descuentos</div>
+    <table><thead><tr><th>Fecha</th><th>Concepto</th><th>Monto</th></tr></thead><tbody>${filasMov}</tbody></table>
+    ${abonosSemana.length>0 ? `<div class="section-title">Abonos a prestamo</div>
+    <table><thead><tr><th>Fecha</th><th>Monto</th><th>Forma</th></tr></thead><tbody>${filasAbonos}</tbody></table>` : ''}
+    <table>
+      <tr><td>Sueldo base (${calc.diasTrabajados + calc.diasIncidenciaPagada} dias x ${fmt(t.sueldoDiario)})</td><td style="text-align:right;">${fmt(calc.sueldoBase)}</td></tr>
+      <tr><td>Horas extra doble (${calc.horasExtra} h)</td><td style="text-align:right;">${fmt(calc.pagoHorasExtra)}</td></tr>
+      <tr><td>Bonos${calc.bonosCancelados>0?' (bono de '+fmt(calc.bonosCancelados)+' cancelado por falta)':''}</td><td style="text-align:right;">+${fmt(calc.bonos)}</td></tr>
+      <tr><td>Descuentos</td><td style="text-align:right;">-${fmt(calc.descuentos)}</td></tr>
+      <tr class="total-row"><td>Total a pagar</td><td style="text-align:right;">${fmt(calc.total)}</td></tr>
+    </table>
+  </body></html>`;
+}
+
+const LOGO_JPEG_B64 = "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vUr+dtsVtaRNLI59lUE0AUK6fwP8PfGHxH8SpoXg7QrrU7s4L+WMJCpP3pHPyovuSK+ofhF+w1rOpPBrXxYvjpVpw40aykDXEnfEkgysY9l3H3U19s+E/BvhfwL4ci0LwlodnpOnx9IbZMbj/eZurt/tMSfegTZ86/Bb9jHwp4L+za/8RGt/EuuJiRbPaTY2zf7pGZj7sAv+z3r6lREjjVI1CqowFAwAPQU6iggKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAMZrxz4p/szfC74pia9v8ASf7I1p8n+1tLAilZvWRcbZP+BDPuKKKAPif4ofsf/FLwAZ7/AEa0HizR0y32nTEJnRfV4OWH/Adw968Z0TwZ4s8Sa+uiaD4c1PUNQZtv2a3tnZ1P+0MfKPc4AoooKTPqz4XfsJa1qHkap8U9aGlQHDHSdNZZbg+zy8on/AQ31FfY/gT4Y+BPhro/9neC/DdnpaEASTIu6ab/AK6Stlm/E49AKKKBNnXUUUUCCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA//9k=";
+const LOGO_W = 600;
+const LOGO_H = 504;
+function pdfEscape(s){ return String(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)'); }
+function stringToBytes(str){
+  const arr = new Uint8Array(str.length);
+  for(let i=0;i<str.length;i++) arr[i] = str.charCodeAt(i) & 0xFF;
+  return arr;
+}
+function construirReciboPDFBytes(t, lunesISO, domingoISO, calc){
+  const lineas = [];
+  const vacPDF = calcularVacaciones(t.id);
+  const vacTextoPDF = vacPDF.tieneFecha && vacPDF.aniosCompletos>=1 ? '  (Vacaciones: '+vacPDF.diasDisponibles+' de '+vacPDF.diasCorrespondientes+' dias)' : '';
+  lineas.push({runs:[{font:'F1', size:15, text:'Trabajador: '}, {font:'F2', size:20, text:t.nombre}, {font:'F1', size:14, text:vacTextoPDF}]});
+  lineas.push({runs:[{font:'F1', size:15, text:'Semana: '+fmtDateShort(lunesISO)+' al '+fmtDateShort(domingoISO)+' de '+new Date(lunesISO+'T00:00:00').getFullYear()}]});
+  if(t.fechaBaja) lineas.push({runs:[{font:'F2', size:15, text:textoBaja(t), color:[0.886,0.349,0.310]}]});
+  lineas.push({runs:[{font:'F1', size:11, text:' '}]});
+  lineas.push({runs:[{font:'F1', size:17, text:'DIAS'}]});
+  if(calc.asis.length===0){ lineas.push({runs:[{font:'F1', size:14, text:'Sin dias registrados'}]}); }
+  [...calc.asis].sort((a,b)=> a.fecha.localeCompare(b.fecha)).forEach(a=>{
+    const etiqueta = etiquetaTipoDia(a);
+    const horario = a.tipo==='trabajado' ? (a.horaEntrada||'--')+'-'+(a.horaSalida||'--') : '--';
+    const extra = a.tipo==='trabajado' && a.horasExtra ? '  '+a.horasExtra+'h extra' : '';
+    lineas.push({runs:[{font:'F1', size:14, text: fmtDateShort(a.fecha)+'   '+etiqueta+'   '+horario+extra}]});
+  });
+  lineas.push({runs:[{font:'F1', size:11, text:' '}]});
+  lineas.push({runs:[{font:'F1', size:17, text:'BONOS Y DESCUENTOS'}]});
+  if(calc.movs.length===0){ lineas.push({runs:[{font:'F1', size:14, text:'Sin movimientos'}]}); }
+  [...calc.movs].sort((a,b)=> a.fecha.localeCompare(b.fecha)).forEach(m=>{
+    const c = state.data.conceptos.find(x=>x.id===m.conceptoId);
+    const esBono = c && c.tipo==='bono';
+    lineas.push({runs:[{font:'F1', size:14, text: fmtDateShort(m.fecha)+'   '+(c?c.nombre:'-')+'   '+(esBono?'+':'-')+fmt(m.monto)}]});
+  });
+  const prestamosSemana = state.data.prestamos.filter(p=>p.trabajadorId===t.id && p.fecha>=lunesISO && p.fecha<=domingoISO);
+  if(prestamosSemana.length>0){
+    lineas.push({runs:[{font:'F1', size:11, text:' '}]});
+    lineas.push({runs:[{font:'F1', size:17, text:'PRESTAMOS OTORGADOS ESTA SEMANA'}]});
+    prestamosSemana.forEach(p=>{
+      lineas.push({runs:[{font:'F1', size:14, text: fmtDateShort(p.fecha)+'   '+fmt(p.monto)+(p.categoria?'   ('+p.categoria+')':'')}]});
+    });
+  }
+  const abonosSemana = state.data.abonos.filter(a=>a.trabajadorId===t.id && a.fecha>=lunesISO && a.fecha<=domingoISO).sort((a,b)=> a.fecha.localeCompare(b.fecha));
+  if(abonosSemana.length>0){
+    lineas.push({runs:[{font:'F1', size:11, text:' '}]});
+    lineas.push({runs:[{font:'F1', size:17, text:'ABONOS A PRESTAMO ESTA SEMANA'}]});
+    abonosSemana.forEach(a=>{
+      lineas.push({runs:[{font:'F1', size:14, text: fmtDateShort(a.fecha)+'   '+fmt(a.monto)+'   '+(a.efectivo?'(efectivo, no descontado)':'(descontado de nomina)')}]});
+    });
+  }
+  lineas.push({runs:[{font:'F1', size:11, text:' '}]});
+  lineas.push({runs:[{font:'F1', size:15, text:'Sueldo base ('+(calc.diasTrabajados+calc.diasIncidenciaPagada)+' dias x '+fmt(t.sueldoDiario)+'):  '+fmt(calc.sueldoBase)}]});
+  lineas.push({runs:[{font:'F1', size:15, text:'Horas extra doble ('+calc.horasExtra+'h):  '+fmt(calc.pagoHorasExtra)}]});
+  lineas.push({runs:[{font:'F1', size:15, text:'Bonos:  +'+fmt(calc.bonos)}]});
+  lineas.push({runs:[{font:'F1', size:15, text:'Descuentos:  -'+fmt(calc.descuentos)}]});
+  lineas.push({runs:[{font:'F1', size:11, text:' '}]});
+  lineas.push({runs:[{font:'F2', size:20, text:'TOTAL A PAGAR:  '+fmt(calc.total)}]});
+  const saldoRestante = saldoTotalTrabajador(t.id);
+  if(saldoRestante > 0){
+    lineas.push({runs:[{font:'F2', size:17, text:'Saldo pendiente de prestamo por tipo:', color:[0.886,0.349,0.310]}]});
+    const porCat = saldoPorCategoriaTrabajador(t.id);
+    Object.keys(porCat).forEach(c=>{
+      lineas.push({runs:[{font:'F1', size:14, text: c+':  '+fmt(porCat[c]), color:[0.886,0.349,0.310]}]});
+    });
+  }
+  return construirPDFBytes('Recibo semanal', lineas);
+}
+
+// Genera los bytes de un PDF con el logo/encabezado y las lineas dadas (reutilizable para recibo semanal e historial anual)
+function construirPDFBytes(subtitulo, lineas){
+  const logoW = 110;
+  const logoH = Math.round(logoW * LOGO_H / LOGO_W);
+  const logoX = 50;
+  const logoY = 792 - 50 - logoH;
+  const margenInferior = 50;
+  const startYPagina1 = logoY - 40;
+  const startYOtrasPaginas = 742;
+
+  // Paginar las lineas: la primera pagina tiene menos espacio (por el logo/encabezado)
+  const paginas = [];
+  let actual = [];
+  let y = startYPagina1;
+  let esPrimeraLineaDePagina = true;
+  lineas.forEach(l=>{
+    const maxSize = Math.max(...l.runs.map(r=>r.size));
+    const leading = Math.round(maxSize*1.5);
+    const yUsada = esPrimeraLineaDePagina ? y : y - leading;
+    if(yUsada < margenInferior && !esPrimeraLineaDePagina){
+      paginas.push(actual);
+      actual = [];
+      y = startYOtrasPaginas;
+      esPrimeraLineaDePagina = true;
+    }
+    actual.push(l);
+    y = esPrimeraLineaDePagina ? y : y - leading;
+    esPrimeraLineaDePagina = false;
+  });
+  if(actual.length) paginas.push(actual);
+  if(paginas.length===0) paginas.push([]);
+
+  const logoBytes = atob(LOGO_JPEG_B64);
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = [];
+  function addObj(body){
+    offsets.push(pdf.length);
+    pdf += `${offsets.length} 0 obj\n${body}\nendobj\n`;
+  }
+
+  // 1: Font1  2: Font2  3: Image
+  addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  addObj(`<< /Type /XObject /Subtype /Image /Width ${LOGO_W} /Height ${LOGO_H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logoBytes.length} >>\nstream\n${logoBytes}\nendstream`);
+
+  // El objeto Pages ocupara el numero justo despues de: 3 objetos base (fuentes+imagen) + 2 objetos por cada pagina (page+content)
+  const pagesObjNum = 4 + 2*paginas.length;
+  const kids = [];
+  paginas.forEach((pageLineas, idx)=>{
+    let content = '';
+    const esPrimera = idx===0;
+    if(esPrimera){
+      content += `q\n${logoW} 0 0 ${logoH} ${logoX} ${logoY} cm\n/Im1 Do\nQ\n`;
+      content += 'BT\n';
+      content += `0 0 0 rg\n/F2 21 Tf\n${logoX + logoW + 16} ${logoY + logoH - 22} Td\n(GRIMAR AUTOCRISTALES) Tj\n`;
+      content += `/F1 15 Tf\n0 -25 Td\n(${pdfEscape(subtitulo)}) Tj\n`;
+      content += 'ET\nBT\n';
+      content += `50 ${startYPagina1} Td\n`;
+    } else {
+      content += 'BT\n';
+      content += `50 ${startYOtrasPaginas} Td\n`;
+    }
+    pageLineas.forEach((l,i)=>{
+      const maxSize = Math.max(...l.runs.map(r=>r.size));
+      const leading = Math.round(maxSize*1.5);
+      if(i>0) content += `0 -${leading} Td\n`;
+      l.runs.forEach(r=>{
+        const col = r.color ? r.color.join(' ') : '0 0 0';
+        content += `${col} rg\n/${r.font} ${r.size} Tf\n(${pdfEscape(r.text)}) Tj\n`;
+      });
+    });
+    content += 'ET';
+
+    const pageObjNum = 4 + 2*idx; // objetos: 1 Font1, 2 Font2, 3 Image, luego pares [page, content] por pagina
+    const contentObjNum = pageObjNum + 1;
+    const resources = esPrimera
+      ? `<< /Font << /F1 1 0 R /F2 2 0 R >> /XObject << /Im1 3 0 R >> >>`
+      : `<< /Font << /F1 1 0 R /F2 2 0 R >> >>`;
+    addObj(`<< /Type /Page /Parent ${pagesObjNum} 0 R /MediaBox [0 0 612 792] /Resources ${resources} /Contents ${contentObjNum} 0 R >>`);
+    addObj(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    kids.push(pageObjNum);
+  });
+
+  // Insertar Pages y Catalog al final (numeros ya conocidos: pagesObjNum=4, catalogo sera el ultimo)
+  addObj(`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`);
+  const catalogObjNum = offsets.length + 1;
+  addObj(`<< /Type /Catalog /Pages ${pagesObjNum} 0 R >>`);
+
+  const xrefStart = pdf.length;
+  pdf += `xref\n0 ${offsets.length+1}\n0000000000 65535 f \n`;
+  offsets.forEach(off=>{ pdf += String(off).padStart(10,'0') + ' 00000 n \n'; });
+  pdf += `trailer\n<< /Size ${offsets.length+1} /Root ${catalogObjNum} 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+
+  return stringToBytes(pdf);
+}
+
+// Descarga un PDF ya construido (bytes), usando el sistema de descargas de Claude si esta disponible, si no descarga normal, si no abre vista de imprimir
+async function descargarBytesPDF(bytes, nombreArchivo, htmlRespaldo){
+  try{
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const downloads = (typeof claude !== 'undefined' && claude.use) ? await claude.use('downloads') : null;
+    if(downloads){
+      const resultado = await downloads.save({ filename: nombreArchivo, data: blob });
+      if(resultado && resultado.status){ showToast('PDF guardado.'); }
+      return;
+    }
+    try{
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nombreArchivo;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 4000);
+      showToast('PDF descargado.');
+      return;
+    }catch(e){}
+    if(htmlRespaldo){
+      showToast('Abriendo vista para imprimir...');
+      const ventana = window.open('', '_blank');
+      if(!ventana){ showToast('No se pudo guardar el PDF. Permite ventanas emergentes e intenta de nuevo.', true); return; }
+      ventana.document.open();
+      ventana.document.write(htmlRespaldo);
+      ventana.document.close();
+      setTimeout(()=>{ try{ ventana.focus(); ventana.print(); }catch(e){} }, 300);
+      return;
+    }
+    showToast('No se pudo guardar el PDF en esta vista.', true);
+  }catch(err){
+    if(err && err.code === 'declined'){ return; }
+    showToast('No se pudo generar el PDF: ' + (err && err.message ? err.message : 'error desconocido'), true);
+  }
+}
+
+async function descargarPDF(trabajadorId, lunesISO, domingoISO){
+  const t = state.data.trabajadores.find(x=>x.id===trabajadorId);
+  if(!t){ showToast('No se encontro ese trabajador.', true); return; }
+  const calc = calcularSemana(trabajadorId, lunesISO, domingoISO);
+  const nombreArchivo = 'recibo_'+t.nombre.replace(/\s+/g,'_')+'_'+lunesISO+'.pdf';
+  const bytes = construirReciboPDFBytes(t, lunesISO, domingoISO, calc);
+  const htmlRespaldo = generarReciboHTML(t, lunesISO, domingoISO, calc);
+  descargarBytesPDF(bytes, nombreArchivo, htmlRespaldo);
+}
+
+// ---------- HISTORIAL ANUAL ----------
+function calcularHistorialAnual(trabajadorId, anio){
+  const prefijo = anio + '-';
+  const asis = state.data.asistencia.filter(a=>a.trabajadorId===trabajadorId && a.fecha.startsWith(prefijo));
+  const movs = state.data.movimientos.filter(m=>m.trabajadorId===trabajadorId && m.fecha.startsWith(prefijo));
+
+  const trabajados = asis.filter(a=>a.tipo==='trabajado');
+  const diasTrabajados = trabajados.length;
+  const horasExtraTotal = trabajados.reduce((s,a)=>s+(a.horasExtra||0),0);
+
+  const conteoIncidencias = {};
+  asis.filter(a=>a.tipo==='incidencia').forEach(a=>{
+    const inc = state.data.incidencias.find(x=>x.id===a.incidenciaId);
+    const nombre = inc ? inc.nombre : 'Sin tipo';
+    conteoIncidencias[nombre] = (conteoIncidencias[nombre]||0) + 1;
+  });
+
+  const conceptoTotales = {};
+  let totalBonosCancelados = 0;
+  movs.forEach(m=>{
+    if(bonoCanceladoPorFalta(m)){ totalBonosCancelados += m.monto; return; }
+    const c = state.data.conceptos.find(x=>x.id===m.conceptoId);
+    const nombre = c ? c.nombre : 'Sin concepto';
+    const tipo = c ? c.tipo : 'descuento';
+    if(!conceptoTotales[nombre]) conceptoTotales[nombre] = { tipo, total: 0 };
+    conceptoTotales[nombre].total += m.monto;
+  });
+
+  let totalBonos = 0, totalDescuentos = 0;
+  Object.values(conceptoTotales).forEach(info=>{
+    if(info.tipo==='bono') totalBonos += info.total; else totalDescuentos += info.total;
+  });
+
+  return { diasTrabajados, horasExtraTotal, conteoIncidencias, conceptoTotales, totalBonos, totalDescuentos, totalBonosCancelados };
+}
+
+function abrirHistorialAnual(trabajadorPreseleccionado, anioPreseleccionado){
+  if(state.data.trabajadores.length===0){ showToast('Agrega primero a tus trabajadores.', true); return; }
+  const anioActual = anioPreseleccionado || new Date().getFullYear();
+  const opcionesTrab = state.data.trabajadores.map(t=>`<option value="${t.id}" ${t.id===trabajadorPreseleccionado?'selected':''}>${nombreConBaja(t)}</option>`).join('');
+  showModal(`
+    <p style="font-weight:600; font-size:15px; margin:0 0 12px;">Historial anual</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+      <div><span class="label">Trabajador</span><select id="h-trab" onchange="generarHistorialAnual()">${opcionesTrab}</select></div>
+      <div><span class="label">Año</span><input id="h-anio" type="number" value="${anioActual}" onchange="generarHistorialAnual()"></div>
+    </div>
+    <button class="btn" style="width:100%;" onclick="generarHistorialAnual()">Ver historial</button>
+    <div id="h-resultado" style="margin-top:16px;"></div>
+    <div style="display:flex; justify-content:flex-end; margin-top:16px;"><button class="btn-ghost" onclick="closeModal()">Cerrar</button></div>
+  `, true);
+  generarHistorialAnual();
+}
+function calcularDiasPorMes(trabajadorId, anio){
+  const nombresMes = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const t = state.data.trabajadores.find(x=>x.id===trabajadorId);
+  const prefijo = anio + '-';
+  const asis = state.data.asistencia.filter(a=>a.trabajadorId===trabajadorId && a.fecha.startsWith(prefijo));
+  const movs = state.data.movimientos.filter(m=>m.trabajadorId===trabajadorId && m.fecha.startsWith(prefijo));
+
+  const porFecha = {};
+  asis.forEach(a=>{
+    const etiqueta = etiquetaTipoDia(a);
+    const horario = a.tipo==='trabajado' ? (a.horaEntrada||'--')+'-'+(a.horaSalida||'--')+(a.horasExtra?' ('+a.horasExtra+'h extra)':'') : '';
+    porFecha[a.fecha] = { id: a.id, fecha: a.fecha, etiqueta, horario, sueldoDia: montoDia(t, a), bonos: 0, descuentos: 0 };
+  });
+  movs.forEach(m=>{
+    if(bonoCanceladoPorFalta(m)) return;
+    const c = state.data.conceptos.find(x=>x.id===m.conceptoId);
+    const esBono = c && c.tipo==='bono';
+    if(!porFecha[m.fecha]) porFecha[m.fecha] = { id: null, fecha: m.fecha, etiqueta: '—', horario: '', sueldoDia: 0, bonos: 0, descuentos: 0 };
+    if(esBono) porFecha[m.fecha].bonos += m.monto; else porFecha[m.fecha].descuentos += m.monto;
+  });
+
+  const meses = nombresMes.map((nombre, i)=> ({ mes: i+1, nombre, dias: [] }));
+  Object.values(porFecha).forEach(d=>{
+    const mesNum = parseInt(d.fecha.slice(5,7), 10);
+    const idx = mesNum - 1;
+    if(idx<0 || idx>11) return;
+    meses[idx].dias.push(d);
+  });
+  meses.forEach(m=> m.dias.sort((a,b)=>a.fecha.localeCompare(b.fecha)));
+  return meses;
+}
+function generarHistorialAnual(){
+  const trabajadorId = document.getElementById('h-trab').value;
+  const anio = document.getElementById('h-anio').value;
+  const t = state.data.trabajadores.find(x=>x.id===trabajadorId);
+  if(!t) return;
+  state.vistaHistorial = { trabajadorId, anio };
+  const r = calcularHistorialAnual(trabajadorId, anio);
+
+  const meses = calcularDiasPorMes(trabajadorId, anio);
+  const seccionesMeses = meses.map(m=>{
+    const filas = m.dias.map(d=>`
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:4px 0; gap:6px; flex-wrap:wrap; border-bottom:1px solid var(--line);">
+        <span style="color:var(--text2); white-space:nowrap; min-width:52px;">${fmtDateShort(d.fecha)}</span>
+        <span style="flex:1; min-width:80px;">${d.etiqueta}<br><span style="color:var(--text3); font-size:11px;">${d.horario}</span></span>
+        <span style="white-space:nowrap; text-align:right; min-width:60px;"><span style="color:var(--text3); font-size:10px; display:block;">Sueldo</span><strong>${fmt(d.sueldoDia)}</strong></span>
+        <span style="white-space:nowrap; text-align:right; min-width:60px;"><span style="color:var(--text3); font-size:10px; display:block;">Bonos</span><strong style="color:var(--success);">${d.bonos>0?'+'+fmt(d.bonos):'—'}</strong></span>
+        <span style="white-space:nowrap; text-align:right; min-width:60px;"><span style="color:var(--text3); font-size:10px; display:block;">Descuentos</span><strong style="color:var(--danger);">${d.descuentos>0?'-'+fmt(d.descuentos):'—'}</strong></span>
+        ${d.id ? `<button class="btn-sm" style="padding:2px 8px;" onclick="abrirEditarAsistencia('${d.id}','historial')">Editar</button>` : ''}
+      </div>
+    `).join('') || '<p style="color:var(--text3); font-size:12px; margin:0;">Sin registros</p>';
+    return `
+      <div style="margin-bottom:10px;">
+        <p style="font-size:12px; font-weight:600; color:var(--amber); text-transform:uppercase; margin:0 0 4px;">${m.nombre}</p>
+        ${filas}
+      </div>
+    `;
+  }).join('');
+
+  const filasConceptos = Object.keys(r.conceptoTotales).map(n=>{
+    const info = r.conceptoTotales[n];
+    const color = info.tipo==='bono' ? 'var(--success)' : 'var(--danger)';
+    const signo = info.tipo==='bono' ? '+' : '-';
+    return `<div style="display:flex; justify-content:space-between; font-size:13px; padding:3px 0;"><span>${n}</span><strong style="color:${color};">${signo}${fmt(info.total)}</strong></div>`;
+  }).join('') || '<p style="color:var(--text3); font-size:13px; margin:0;">Sin bonos o descuentos este año.</p>';
+
+  const vac = calcularVacaciones(trabajadorId);
+  document.getElementById('h-resultado').innerHTML = `
+    <div class="card" style="margin-bottom:10px;">
+      <p style="font-size:12px; color:var(--text2); text-transform:uppercase; margin:0 0 8px;">Resumen ${anio}</p>
+      ${t.fechaBaja ? `<p style="font-size:13px; color:var(--danger); font-weight:600; margin:0 0 10px;">${textoBaja(t)}</p>` : ''}
+      <div style="display:flex; flex-wrap:wrap; gap:16px; font-size:13px;">
+        <div><span style="color:var(--text2);">Dias trabajados</span><br><strong>${r.diasTrabajados}</strong></div>
+        <div><span style="color:var(--text2);">H. extra</span><br><strong>${r.horasExtraTotal} h</strong></div>
+        <div><span style="color:var(--text2);">Bonos</span><br><strong style="color:var(--success);">+${fmt(r.totalBonos)}</strong>${r.totalBonosCancelados>0?`<br><span style="font-size:11px; color:var(--text3);">−${fmt(r.totalBonosCancelados)} cancelado por falta</span>`:''}</div>
+        <div><span style="color:var(--text2);">Descuentos</span><br><strong style="color:var(--danger);">-${fmt(r.totalDescuentos)}</strong></div>
+        ${vac.tieneFecha && vac.aniosCompletos>=1 ? `<div><span style="color:var(--text2);">Vacaciones</span><br><strong>${vac.diasDisponibles} de ${vac.diasCorrespondientes}</strong></div>` : ''}
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:10px;">
+      <p style="font-size:12px; color:var(--text2); text-transform:uppercase; margin:0 0 8px;">Total de incidencias por tipo</p>
+      ${Object.keys(r.conteoIncidencias).map(n=>`
+        <div style="display:flex; justify-content:space-between; font-size:13px; padding:3px 0;"><span>${n}</span><strong>${r.conteoIncidencias[n]}</strong></div>
+      `).join('') || '<p style="color:var(--text3); font-size:13px; margin:0;">Sin incidencias este año.</p>'}
+    </div>
+    <div class="card" style="margin-bottom:10px; max-height:50vh; overflow-y:auto;">
+      <p style="font-size:12px; color:var(--text2); text-transform:uppercase; margin:0 0 10px;">Dias por mes</p>
+      ${seccionesMeses}
+    </div>
+    <div class="card" style="margin-bottom:10px;">
+      <p style="font-size:12px; color:var(--text2); text-transform:uppercase; margin:0 0 8px;">Bonos y descuentos por concepto</p>
+      ${filasConceptos}
+    </div>
+    <button class="btn-ghost" style="width:100%;" onclick="descargarHistorialPDF('${trabajadorId}', '${anio}')">Imprimir / PDF</button>
+  `;
+}
+function descargarHistorialPDF(trabajadorId, anio){
+  const t = state.data.trabajadores.find(x=>x.id===trabajadorId);
+  if(!t) return;
+  const r = calcularHistorialAnual(trabajadorId, anio);
+
+  const lineas = [];
+  lineas.push({runs:[{font:'F1', size:11, text:'Trabajador: '}, {font:'F2', size:14, text:t.nombre}]});
+  lineas.push({runs:[{font:'F1', size:11, text:'Año: '+anio}]});
+  if(t.fechaBaja) lineas.push({runs:[{font:'F2', size:11, text:textoBaja(t), color:[0.886,0.349,0.310]}]});
+  lineas.push({runs:[{font:'F1', size:8, text:' '}]});
+  lineas.push({runs:[{font:'F1', size:12, text:'RESUMEN'}]});
+  lineas.push({runs:[{font:'F1', size:10, text:'Dias trabajados: '+r.diasTrabajados}]});
+  lineas.push({runs:[{font:'F1', size:10, text:'Horas extra: '+r.horasExtraTotal+' h'}]});
+  lineas.push({runs:[{font:'F1', size:8, text:' '}]});
+  lineas.push({runs:[{font:'F1', size:12, text:'INCIDENCIAS'}]});
+  const nombresInc = Object.keys(r.conteoIncidencias);
+  if(nombresInc.length===0){ lineas.push({runs:[{font:'F1', size:10, text:'Sin incidencias'}]}); }
+  nombresInc.forEach(n=>{
+    lineas.push({runs:[{font:'F1', size:10, text:n+':  '+r.conteoIncidencias[n]}]});
+  });
+  lineas.push({runs:[{font:'F1', size:8, text:' '}]});
+  lineas.push({runs:[{font:'F1', size:12, text:'BONOS Y DESCUENTOS POR CONCEPTO'}]});
+  const nombresConc = Object.keys(r.conceptoTotales);
+  if(nombresConc.length===0){ lineas.push({runs:[{font:'F1', size:10, text:'Sin movimientos'}]}); }
+  nombresConc.forEach(n=>{
+    const info = r.conceptoTotales[n];
+    const signo = info.tipo==='bono' ? '+' : '-';
+    lineas.push({runs:[{font:'F1', size:10, text:n+':  '+signo+fmt(info.total)}]});
+  });
+  lineas.push({runs:[{font:'F1', size:8, text:' '}]});
+  lineas.push({runs:[{font:'F1', size:11, text:'Total bonos:  +'+fmt(r.totalBonos)+(r.totalBonosCancelados>0?'   (cancelado por falta: '+fmt(r.totalBonosCancelados)+')':'')}]});
+  lineas.push({runs:[{font:'F1', size:11, text:'Total descuentos:  -'+fmt(r.totalDescuentos)}]});
+  const saldoRestante = saldoTotalTrabajador(trabajadorId);
+  if(saldoRestante > 0){
+    lineas.push({runs:[{font:'F1', size:8, text:' '}]});
+    lineas.push({runs:[{font:'F2', size:14, text:'Saldo pendiente de prestamo:  '+fmt(saldoRestante), color:[0.886,0.349,0.310]}]});
+  }
+
+  lineas.push({runs:[{font:'F1', size:8, text:' '}]});
+  lineas.push({runs:[{font:'F2', size:13, text:'DIAS POR MES'}]});
+  const meses = calcularDiasPorMes(trabajadorId, anio);
+  meses.forEach(m=>{
+    lineas.push({runs:[{font:'F1', size:8, text:' '}]});
+    lineas.push({runs:[{font:'F2', size:11, text:m.nombre.toUpperCase()}]});
+    if(m.dias.length===0){
+      lineas.push({runs:[{font:'F1', size:9, text:'Sin registros'}]});
+    }
+    m.dias.forEach(d=>{
+      let texto = fmtDateShort(d.fecha)+'   '+d.etiqueta+(d.horario?'   '+d.horario:'')+'   Sueldo: '+fmt(d.sueldoDia);
+      if(d.bonos>0) texto += '   Bonos: +'+fmt(d.bonos);
+      if(d.descuentos>0) texto += '   Desc: -'+fmt(d.descuentos);
+      lineas.push({runs:[{font:'F1', size:9, text: texto}]});
+    });
+  });
+
+  const bytes = construirPDFBytes('Historial anual '+anio, lineas);
+  const nombreArchivo = 'historial_'+t.nombre.replace(/\s+/g,'_')+'_'+anio+'.pdf';
+  descargarBytesPDF(bytes, nombreArchivo, null);
+}
+
+render();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  // Cloudflare publica la carpeta "sitio" en el Worker checador-electronico
+  // (app del taller en /, app del empleado en /app/).
+  "name": "checador-electronico",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./sitio" }
+}

@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Checador empleado</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1014">
+<link rel="apple-touch-icon" href="icono2-180.png">
+<link rel="icon" href="icono2-192.png">
+<style>
+:root{ --bg:#0e1014; --surface:#171a21; --surface2:#1f232b; --line:#272b34; --azul:#1a8cff; --text:#fff; --text2:#9ca3af; --text3:#6b7280; --verde:#30d158; --rojo:#ff4d4d; --naranja:#ff9f0a; }
+*{box-sizing:border-box}
+html,body{margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; -webkit-tap-highlight-color:transparent;}
+#app{max-width:480px; margin:0 auto; padding:calc(18px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); min-height:100vh;}
+h1{font-size:24px; margin:0;}
+h2{font-size:13px; color:var(--text2); text-transform:uppercase; letter-spacing:.04em; margin:22px 0 8px; font-weight:600;}
+.sub{font-size:13px; color:var(--text3); margin:2px 0 0;}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px 16px;}
+.btn{background:var(--azul); color:#fff; border:none; border-radius:14px; font-size:17px; font-weight:700; padding:15px; width:100%; cursor:pointer;}
+.btn-ghost{background:transparent; color:var(--text); border:1px solid var(--line); border-radius:12px; font-size:15px; padding:12px; width:100%; cursor:pointer;}
+.btn-mini{background:var(--surface2); color:var(--text); border:1px solid var(--line); border-radius:10px; font-size:18px; padding:6px 14px; cursor:pointer;}
+input{background:var(--surface2); border:1.5px solid var(--line); color:var(--text); border-radius:12px; padding:14px; font-size:17px; width:100%;}
+input:focus{outline:none; border-color:var(--azul);}
+label{display:block; font-size:13px; color:var(--text2); margin:12px 0 6px;}
+.reloj{font-size:54px; font-weight:700; text-align:center; margin:4px 0 0;}
+.fecha{font-size:15px; color:var(--text2); text-align:center;}
+.btn-checar{background:var(--azul); color:#fff; border:none; border-radius:50%; width:200px; height:200px; margin:24px auto; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:21px; font-weight:800; box-shadow:0 0 0 10px rgba(26,140,255,0.15); cursor:pointer;}
+.btn-checar.salida{background:#d97706; box-shadow:0 0 0 10px rgba(217,119,6,0.18);}
+.btn-checar.regreso_comida{background:#16a34a; box-shadow:0 0 0 10px rgba(22,163,74,0.18);}
+.btn-sec{display:block; margin:-6px auto 18px; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:13px 20px; font-size:16px; font-weight:600; cursor:pointer; min-width:230px;}
+.aviso-hora{margin:16px 0 0; border:2px solid #f59e0b; background:rgba(245,158,11,0.12); border-radius:14px; padding:8px 12px; text-align:center;}
+.aviso-hora .et{font-size:13px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#fbbf24;}
+.aviso-hora .hr{font-size:30px; font-weight:900; line-height:1.15; color:#fff;}
+.aviso-hora .dia{font-size:12px; color:var(--text2);}
+.aviso-hoy{margin:12px 0 0; text-align:center; font-size:14px; color:var(--text2);}
+.aviso-hoy b{color:#fff; font-size:16px;}
+.com{color:#2dd4bf; font-weight:600}
+.btn-checar span{font-size:50px; line-height:1; margin-bottom:8px;}
+.fila{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--line); font-size:15px;}
+.fila:last-child{border-bottom:none}
+.ent{color:var(--verde); font-weight:600} .sal{color:var(--naranja); font-weight:600}
+.muted{color:var(--text3)} .rojo{color:var(--rojo)}
+.chip{display:inline-block; font-size:12px; padding:3px 8px; border-radius:8px; background:var(--surface2); border:1px solid var(--line); margin:2px 4px 0 0;}
+.nav{position:fixed; left:0; right:0; bottom:0; background:rgba(14,16,20,0.96); border-top:1px solid var(--line); display:flex; justify-content:center; padding:6px 0 calc(6px + env(safe-area-inset-bottom)); z-index:30; backdrop-filter:blur(8px);}
+.nav div{flex:1; max-width:110px; text-align:center; font-size:11px; color:var(--text3); padding:4px 0; cursor:pointer;}
+.nav div b{display:block; font-size:22px; font-weight:400; margin-bottom:2px;}
+.nav div.on{color:var(--azul);}
+.big{font-size:40px; font-weight:800;}
+.tot{display:flex; justify-content:space-between; padding:8px 0; font-size:15px;}
+.tot.final{border-top:2px solid var(--text); margin-top:6px; padding-top:12px; font-size:19px; font-weight:800;}
+#scanner{position:fixed; inset:0; background:#000; z-index:50; display:none; flex-direction:column;}
+#scanner video{flex:1; width:100%; object-fit:cover;}
+#scanner .marco{position:absolute; top:50%; left:50%; width:68vw; height:68vw; max-width:320px; max-height:320px; transform:translate(-50%,-60%); border:4px solid #fff; border-radius:18px; box-shadow:0 0 0 2000px rgba(0,0,0,0.45);}
+#scanner .txt{position:absolute; top:calc(24px + env(safe-area-inset-top)); left:0; right:0; text-align:center; font-size:18px; font-weight:600;}
+#scanner .cerrar{position:absolute; bottom:calc(30px + env(safe-area-inset-bottom)); left:20px; right:20px;}
+#resultado{position:fixed; inset:0; z-index:60; display:none; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center;}
+#resultado .grande{font-size:42px; font-weight:800; margin:10px 0 0;}
+#resultado .hora{font-size:62px; font-weight:800;}
+.aviso{background:rgba(255,159,10,0.15); border:1px solid var(--naranja); color:var(--naranja); border-radius:12px; padding:12px; font-size:14px; margin-top:18px;}
+.error{color:var(--rojo); font-size:14px; text-align:center; margin-top:12px;}
+.cargando{opacity:0.6; pointer-events:none;}
+
+/* ---- Mis días (diseño nuevo) ---- */
+.md-semana{display:flex; align-items:center; gap:10px; margin:16px 0 14px;}
+.md-flecha{width:46px; height:46px; border:none; border-radius:12px; background:#4a7fb5; color:#fff; display:flex; align-items:center; justify-content:center; flex:none; cursor:pointer;}
+.md-flecha svg{width:22px; height:22px; fill:none; stroke:#fff; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round;}
+.md-flecha:disabled{opacity:.3;}
+.md-rango{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; font-weight:700; font-size:14px; padding:11px 8px; border-radius:24px; background:var(--surface); border:1px solid var(--line);}
+.md-resumen{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;}
+.md-anillo{background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:14px 8px 12px; text-align:center; position:relative;}
+.md-anillo svg{width:118px; height:118px; transform:rotate(-90deg); filter:drop-shadow(0 0 10px rgba(74,127,181,.55));}
+.md-anillo circle{fill:#101a3a; stroke-width:10;}
+.md-anillo .fondo{stroke:#2a3346;}
+.md-anillo .avance{fill:none; stroke:#4a8fe0; stroke-linecap:round;}
+.md-cifra{position:absolute; left:0; right:0; top:50px; line-height:1.1; display:flex; flex-direction:column; align-items:center; font-size:13px; color:var(--text2);}
+.md-cifra b{font-size:32px; color:#fff; font-weight:800;}
+.md-etq{font-size:12px; color:var(--text2); margin-top:6px;}
+.md-stats{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+.md-stats div{background:var(--surface); border:1px solid var(--line); border-radius:14px; text-align:center; padding:10px 4px; display:flex; flex-direction:column; justify-content:center;}
+.md-stats b{font-size:26px; font-weight:800;}
+.md-stats span{font-size:11px; color:var(--text2);}
+.md-stats b.rojo{color:var(--rojo);}
+.md-falta{font-size:13px; color:var(--text2); margin:0 0 12px; text-align:center;}
+.md-dias{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+.md-dia{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px; min-width:0;}
+.md-fecha{font-weight:700; font-size:15px; margin-bottom:8px;}
+.md-pill{border-radius:10px; padding:6px 8px; text-align:center; font-size:13px; font-weight:700; margin-bottom:10px;}
+.md-pill.ok{background:rgba(48,209,88,.15); color:#4ade80;}
+.md-pill.mal{background:#c9606f; color:#fff;}
+.md-pill.inc{background:rgba(26,140,255,.18); color:#93c5fd;}
+.md-pill.desc{background:rgba(48,209,88,.12); color:#4ade80;}
+.md-linea{display:flex; flex-direction:column;}
+.md-paso{display:flex; gap:10px; min-height:34px;}
+.md-riel{display:flex; flex-direction:column; align-items:center; width:18px; flex:none;}
+.md-punto{width:16px; height:16px; border-radius:50%; background:#4a8fe0; display:flex; align-items:center; justify-content:center; margin-top:2px;}
+.md-punto.check{width:18px; height:18px;}
+.md-punto svg{width:12px; height:12px; fill:none; stroke:#0e1014; stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round;}
+.md-punto.gris{background:#3a404c;}
+.md-barra{width:2px; flex:1; background:#3a4a63; margin:2px 0;}
+.md-hora{font-size:14px; display:flex; align-items:center; gap:5px; padding-top:1px;}
+.md-paso.anulada .md-hora{text-decoration:line-through; opacity:.45;}
+.md-edit{width:15px; height:15px; fill:none; stroke:#4a8fe0; stroke-width:2; stroke-linejoin:round; vertical-align:-2px;}
+.md-nota{font-size:11.5px; margin-top:6px; line-height:1.35;}
+.md-nota.rojo{color:#f87171;} .md-nota.azul{color:#93c5fd;}
+.md-reglas{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px 16px; margin-top:12px;}
+.md-reglas summary{list-style:none; font-weight:700; font-size:16px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;}
+.md-reglas summary::-webkit-details-marker{display:none;}
+.md-reglas summary svg{width:20px; height:20px; fill:none; stroke:var(--text2); stroke-width:2.2; transform:rotate(180deg); transition:transform .2s;}
+.md-reglas[open] summary svg{transform:none;}
+.md-reglas p{font-size:13px; color:var(--text2); margin:10px 0 0;}
+/* ---- barra inferior con íconos de línea ---- */
+.nav div i{display:block; height:26px; margin-bottom:2px;}
+.nav div i svg{width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;}
+.nav div.on::after{content:''; display:block; width:5px; height:5px; border-radius:50%; background:var(--azul); margin:3px auto 0;}
+
+/* ---- estilo general (igual que Mis días) ---- */
+:root{ --azul:#4a8fe0; --acero:#4a7fb5; }
+h1{font-size:28px; font-weight:800;}
+.card{border-radius:18px;}
+.btn{background:var(--acero); border-radius:14px;}
+.btn-mini{background:var(--surface); border-radius:12px;}
+.ico{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle;}
+.btn-icono{width:46px; height:46px; border-radius:12px; border:1px solid var(--line); background:var(--surface); color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer;}
+.btn-checar{background:radial-gradient(circle at 50% 35%, #5b9cf0, #2f6fc0); box-shadow:0 0 0 12px rgba(74,143,224,.14), 0 0 40px rgba(74,143,224,.45); width:210px; height:210px;}
+.btn-checar .ico{width:58px; height:58px; stroke-width:1.6; margin-bottom:10px;}
+.btn-checar.salida{background:radial-gradient(circle at 50% 35%, #f0a04b, #c26a12); box-shadow:0 0 0 12px rgba(217,119,6,.16), 0 0 40px rgba(217,119,6,.4);}
+.btn-checar.regreso_comida{background:radial-gradient(circle at 50% 35%, #4ade80, #15803d); box-shadow:0 0 0 12px rgba(22,163,74,.16), 0 0 40px rgba(22,163,74,.4);}
+.btn-checar.salida_comida{background:radial-gradient(circle at 50% 35%, #2dd4bf, #0f766e); box-shadow:0 0 0 12px rgba(20,184,166,.16), 0 0 40px rgba(20,184,166,.4);}
+.btn-sec{border-radius:16px;}
+.estado-grande{text-align:center; padding:26px 18px; margin:18px 0 14px;}
+.estado-grande .circ{width:88px; height:88px; border-radius:50%; margin:0 auto; display:flex; align-items:center; justify-content:center; background:#101a3a; box-shadow:0 0 0 8px rgba(74,143,224,.12), 0 0 30px rgba(74,143,224,.35);}
+.estado-grande .circ.verde{background:#0d2a19; box-shadow:0 0 0 8px rgba(48,209,88,.12), 0 0 30px rgba(48,209,88,.35); color:#4ade80;}
+.estado-grande .circ .ico{width:44px; height:44px;}
+.estado-grande .t{font-size:24px; font-weight:800; margin-top:14px;}
+.aviso-hora{border:1px solid var(--line); background:var(--surface); border-radius:18px; padding:12px 14px; display:flex; align-items:center; gap:14px; text-align:left;}
+.aviso-hora .circ{width:46px; height:46px; border-radius:50%; background:#101a3a; color:#93c5fd; display:flex; align-items:center; justify-content:center; flex:none; box-shadow:0 0 14px rgba(74,143,224,.35);}
+.aviso-hora .et{color:#93c5fd; font-size:12px;}
+.aviso-hora .hr{font-size:26px;}
+.hoy-card h2{margin:0 0 10px;}
+.vac-anillo{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:16px 0 12px;}
+.lista-dias{display:flex; flex-direction:column; gap:8px;}
+.lista-dias div{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 14px; display:flex; align-items:center; gap:10px;}
+.lista-dias .punto{width:10px; height:10px; border-radius:50%; background:#4a8fe0; flex:none; box-shadow:0 0 8px rgba(74,143,224,.6);}
+.recibo-cab{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+.recibo-cab .circ{width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#0d2a19; color:#4ade80; flex:none;}
+.recibo-cab .circ.rojo{background:#3a1218; color:#f87171;}
+.btn-arch{flex:1; display:flex; align-items:center; justify-content:center; gap:6px; background:var(--surface2); border:1px solid var(--line); color:#fff; border-radius:12px; padding:10px; font-size:14px; cursor:pointer;}
+.btn-arch .ico{width:18px; height:18px;}
+.perfil{display:flex; align-items:center; gap:14px; margin:16px 0 4px;}
+.avatar{width:64px; height:64px; border-radius:50%; background:linear-gradient(135deg,#5b9cf0,#2f6fc0); display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:800; box-shadow:0 0 20px rgba(74,143,224,.4);}
+.btn-salir{display:flex; align-items:center; justify-content:center; gap:8px; color:#f87171; border-color:rgba(248,113,113,.4);}
+
+.frase-dia{font-size:14px; font-style:italic; color:var(--text2); margin:6px 0 0; line-height:1.4;}
+.manana-peq{text-align:center; font-size:19px; line-height:1.35; font-weight:700; color:var(--text3); margin:16px 0 4px;}
+.manana-peq b{color:var(--text2);}
+.btn-checar{width:160px; height:160px; font-size:16px; margin:18px auto; text-align:center; padding:0 14px; line-height:1.2;}
+.btn-checar .ico{width:42px; height:42px; margin-bottom:8px;}
+
+/* Días en lista (como el formato pedido) */
+.dl-dias{display:flex; flex-direction:column; gap:10px;}
+.dl-dia{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px 16px;}
+.dl-cab{display:flex; justify-content:space-between; align-items:baseline; gap:8px;}
+.dl-fecha{font-weight:700; font-size:16px; white-space:nowrap;}
+.dl-fecha.hoy{color:#4ade80;}
+.dl-res{font-size:14px; color:var(--text2); text-align:right;}
+.dl-res b{color:var(--text); font-size:15px;}
+.dl-res.mal{color:#f87171; font-weight:700;} .dl-res.inc{color:#fbbf24; font-weight:700;} .dl-res.desc{color:#4ade80; font-weight:700;}
+.dl-lin{font-size:14px; color:var(--text2); margin-top:6px; display:flex; gap:10px; flex-wrap:wrap; align-items:baseline;}
+.dl-lin .t{font-variant-numeric:tabular-nums; white-space:nowrap;}
+.dl-lin.anul .t{text-decoration:line-through; color:var(--text3);}
+.dl-lin.lejos .t{color:#f87171;}
+.dl-mot{color:#60a5fa;}
+.dl-anul{font-size:13px; color:var(--text3); margin-top:4px;}
+.dl-clic{cursor:pointer;}
+
+.dl-res.nar{color:#fb923c; font-weight:700;} .dl-res.azul{color:#60a5fa; font-weight:700;} .dl-res.mor{color:#c084fc; font-weight:700;}
+
+.dl-ret{font-size:13px; font-weight:700; color:#fb923c; margin-top:4px;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="nav"></div>
+<div id="scanner">
+  <video id="video" playsinline muted></video>
+  <div class="marco"></div>
+  <div class="txt">Apunta al código QR del taller</div>
+  <div class="cerrar"><button class="btn-ghost" style="background:rgba(0,0,0,0.6);" onclick="cerrarScanner()">Cancelar</button></div>
+</div>
+<div id="resultado"></div>
+
+<script>
+const SUPABASE_URL = 'https://vkrawaxcongukhtgnlfb.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_azCRjZSFdGESUIdxMUKcpw_qcZUtqlI';
+const VERSION = 'a34';
+const LS_TOKEN = 'grimar_app_token', LS_NOMBRE = 'grimar_app_nombre';
+const DIAS_CARGA = 84;   // 12 semanas
+
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function iso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fechaD(s){ return new Date(s+'T00:00:00'); }
+function sumarDias(s, n){ const d = fechaD(s); d.setDate(d.getDate()+n); return iso(d); }
+function lunesDe(s){ const d = fechaD(s); const w = d.getDay(); d.setDate(d.getDate() + (w===0 ? -6 : 1-w)); return iso(d); }
+function hora12(isoTs){ return new Date(isoTs).toLocaleTimeString('es-MX',{hour:'numeric', minute:'2-digit'}); }
+function may(t){ return t.charAt(0).toUpperCase() + t.slice(1); }
+function diaCorto(s){ return may(fechaD(s).toLocaleDateString('es-MX',{weekday:'short', day:'numeric', month:'short'})); }
+function diaLargo(s){ return may(fechaD(s).toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'})); }
+function conAnio(s){ return fechaD(s).toLocaleDateString('es-MX',{day:'numeric', month:'short', year:'numeric'}); }
+function fmt(n){ return '$'+(Math.round((n||0)*100)/100).toLocaleString('es-MX',{minimumFractionDigits:2, maximumFractionDigits:2}); }
+function h12(hhmm){ if(!hhmm) return '--'; const [h,m] = hhmm.split(':').map(Number); const d = new Date(); d.setHours(h,m,0,0); return d.toLocaleTimeString('es-MX',{hour:'numeric', minute:'2-digit'}); }
+
+async function rpc(fn, params){
+  const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, {
+    method:'POST', headers:{ 'apikey':SUPABASE_KEY, 'Content-Type':'application/json' }, body: JSON.stringify(params||{})
+  });
+  if(!r.ok) throw new Error('Error del servidor ('+r.status+')');
+  const j = await r.json();
+  if(j && j.sesion === false){ salir(j.error); throw new Error('sesion'); }
+  return j;
+}
+
+const TIPOS = {
+  entrada:        { txt:'Entrada',          boton:'Checar entrada a GRIMAR',      ico:'📷', clase:'ent', corto:'E', grande:'ENTRADA',      emoji:'✅', fondo:'#0f3d22' },
+  salida_comida:  { txt:'Salida a comer',   boton:'🍽 Salir a comer',     ico:'🍽', clase:'com', corto:'C', grande:'A COMER',      emoji:'🍽', fondo:'#0b3b38' },
+  regreso_comida: { txt:'Regreso de comer', boton:'Regresar de comer',   ico:'💪', clase:'ent', corto:'R', grande:'REGRESO',      emoji:'💪', fondo:'#0f3d22' },
+  salida:         { txt:'Salida',           boton:'Checar SALIDA',       ico:'📷', clase:'sal', corto:'S', grande:'SALIDA',       emoji:'👋', fondo:'#4a2e05' }
+};
+// Qué puede checar ahora: [principal, secundaria]
+const ICOS = {
+  qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v7M14 20h3"/>',
+  comida:'<path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 2-2 6 0 8v10"/>',
+  regreso:'<path d="M4 12h12M11 7l5 5-5 5M20 4v16"/>',
+  salida:'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 8l-4 4 4 4M5 12h11"/>',
+  palma:'<path d="M12 22V11M12 11C9 7 5 7 3 9M12 11c3-4 7-4 9-2M12 11c-1-4-4-6-7-6M12 11c1-4 4-6 7-6"/>',
+  ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  reloj:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  luna:'<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',
+  recibo:'<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  pdf:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
+  bajar:'<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
+  x:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  actualizar:'<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
+  candado:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  salir:'<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/>'
+};
+function ico(n, cls){ return `<svg class="ico ${cls||''}" viewBox="0 0 24 24">${ICOS[n]||''}</svg>`; }
+const ICO_TIPO = { entrada:'qr', salida_comida:'comida', regreso_comida:'regreso', salida:'qr' };
+function opcionesChecar(){
+  const d = st.datos; const ch = d ? d.checadas.filter(c=>!c.anulada) : [];
+  const ult = ch[0];
+  if(!ult || (Date.now() - new Date(ult.momento).getTime()) >= 16*3600*1000) return ['entrada'];
+  if(ult.tipo==='salida') return iso(new Date(ult.momento)) < iso(new Date()) ? ['entrada'] : [];   // [] = ya terminó su día
+  if(ult.tipo==='salida_comida') return ['regreso_comida','salida'];
+  const iEnt = ch.findIndex(c=>c.tipo==='entrada');
+  const yaComio = ch.slice(0, iEnt<0 ? ch.length : iEnt).some(c=>c.tipo==='salida_comida');
+  return yaComio ? ['salida'] : ['salida','salida_comida'];
+}
+// Festivos oficiales (art. 74 LFT)
+function festivosOficiales(anio){
+  anio = Number(anio); if(!isFinite(anio) || anio < 2000 || anio > 2200) return {};
+  const lunesN = (mes, n)=>{ const d = new Date(anio, mes, 1); while(d.getDay()!==1) d.setDate(d.getDate()+1); d.setDate(d.getDate()+7*(n-1)); return iso(d); };
+  const f = {};
+  f[anio+'-01-01'] = 'Año Nuevo'; f[lunesN(1,1)] = 'Día de la Constitución'; f[lunesN(2,3)] = 'Natalicio de Benito Juárez';
+  f[anio+'-05-01'] = 'Día del Trabajo'; f[anio+'-09-16'] = 'Día de la Independencia'; f[lunesN(10,3)] = 'Revolución Mexicana';
+  if((anio - 2024) % 6 === 0) f[anio+'-10-01'] = 'Transmisión del Poder Ejecutivo';
+  f[anio+'-12-25'] = 'Navidad';
+  return f;
+}
+function festivoDe(fecha){ return fecha ? (festivosOficiales(fecha.slice(0,4))[fecha] || null) : null; }
+function horarioDe(fecha){ const d = st.datos; return d ? ((d.horarios||[]).find(x=>x.fecha===fecha) || null) : null; }
+// Domingos y festivos son descanso, salvo que el patrón haya puesto hora de entrada ese día
+function descansoDe(fecha){
+  if(horarioDe(fecha)) return null;
+  const f = festivoDe(fecha); if(f) return { tipo:'festivo', nombre:f };
+  if(fechaD(fecha).getDay()===0) return { tipo:'domingo', nombre:'domingo' };
+  return null;
+}
+function horaEntradaDe(fecha){
+  const d = st.datos; if(!d) return null;
+  const h = horarioDe(fecha); if(h) return h.hora_entrada;
+  if(descansoDe(fecha)) return null;
+  return d.hora_entrada_normal || null;
+}
+const st = { vista:'checar', datos:null, error:'', ocupado:false, semana:null, relojTimer:null, desde:null };
+
+// ---------- Acceso ----------
+function pantallaLogin(){
+  document.getElementById('nav').innerHTML = '';
+  document.getElementById('app').innerHTML = `
+    <div style="text-align:center; margin:8vh 0 24px;">
+      <img src="icono2-192.png" alt="" style="width:84px; border-radius:20px;">
+      <h1 style="margin-top:14px;">GRIMAR</h1>
+      <p class="sub">Checador de entrada y salida</p>
+    </div>
+    <form class="card" onsubmit="event.preventDefault(); entrar();">
+      <label for="u">Usuario</label>
+      <input id="u" autocomplete="username" autocapitalize="none" autocorrect="off">
+      <label for="p">Contraseña</label>
+      <input id="p" type="password" autocomplete="current-password">
+      <button class="btn ${st.ocupado?'cargando':''}" style="margin-top:18px;" type="submit">${st.ocupado?'Entrando…':'Entrar'}</button>
+      ${st.error ? `<p class="error">${esc(st.error)}</p>` : ''}
+    </form>
+    <p class="muted" style="font-size:12px; text-align:center; margin-top:16px;">¿No tienes usuario? Pídeselo a tu patrón.</p>
+    <p class="muted" style="font-size:11px; text-align:center; margin-top:30px;">Versión ${VERSION}</p>`;
+}
+async function entrar(){
+  const u = document.getElementById('u').value.trim(), p = document.getElementById('p').value;
+  if(!u || !p){ st.error = 'Escribe tu usuario y contraseña.'; pantallaLogin(); return; }
+  st.ocupado = true; st.error = ''; pantallaLogin();
+  try{
+    const r = await rpc('gr_app_login', { p_usuario:u, p_password:p });
+    st.ocupado = false;
+    if(!r.ok){ st.error = r.error; pantallaLogin(); return; }
+    lsSet(LS_TOKEN, r.token); lsSet(LS_NOMBRE, r.nombre);
+    st.vista = 'checar'; render(); cargar();
+  }catch(e){ st.ocupado = false; st.error = 'Sin conexión. Revisa tu internet.'; pantallaLogin(); }
+}
+function salir(msj){
+  const t = lsGet(LS_TOKEN);
+  lsDel(LS_TOKEN); lsDel(LS_NOMBRE); st.datos = null; st.error = msj || '';
+  if(t && !msj) fetch(SUPABASE_URL+'/rest/v1/rpc/gr_app_logout', { method:'POST', headers:{ 'apikey':SUPABASE_KEY, 'Content-Type':'application/json' }, body: JSON.stringify({ p_token:t }) }).catch(()=>{});
+  pantallaLogin();
+}
+
+// ---------- Datos ----------
+async function cargar(desde){
+  const hoy = iso(new Date());
+  st.desde = desde || st.desde || sumarDias(lunesDe(hoy), -DIAS_CARGA);
+  try{
+    const r = await rpc('gr_app_mis_datos', { p_token: lsGet(LS_TOKEN), p_desde: st.desde, p_hasta: sumarDias(hoy, 7) });
+    if(r.ok){ st.datos = r; lsSet(LS_NOMBRE, r.trabajador.nombre); st.recibos = undefined; }
+  }catch(e){ if(e.message!=='sesion' && !st.datos) st.error = 'Sin conexión.'; }
+  if(lsGet(LS_TOKEN)) render();
+}
+
+// ---------- Navegación ----------
+function render(){
+  if(!lsGet(LS_TOKEN)){ pantallaLogin(); return; }
+  const v = st.vista, app = document.getElementById('app');
+  if(v==='checar') app.innerHTML = vistaChecar();
+  if(v==='dias') app.innerHTML = vistaDias();
+  if(v==='vacaciones') app.innerHTML = vistaVacaciones();
+  if(v==='recibos') app.innerHTML = vistaRecibos();
+  if(v==='cuenta') app.innerHTML = vistaCuenta();
+  const item = (id, ico, txt)=> `<div class="${v===id?'on':''}" onclick="ir('${id}')"><i>${ico}</i>${txt}</div>`;
+  document.getElementById('nav').innerHTML = `<div class="nav">${item('checar',`<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4M12 2v3"/></svg>`,'Checar')}${item('dias',`<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><text x="12" y="18.5" font-size="7" text-anchor="middle" fill="currentColor" stroke="none">17</text></svg>`,'Mis días')}${item('vacaciones',`<svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 18 0z"/><path d="M12 11v9M8 20h8M12 2v2"/></svg>`,'Vacaciones')}${item('recibos',`<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 10v4M18 10v4"/></svg>`,'Recibos')}${item('cuenta',`<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>`,'Cuenta')}</div>`;
+  if(v==='checar') iniciarReloj();
+}
+function ir(v){ st.vista = v; st.error = ''; window.scrollTo(0,0); render(); }
+
+// ---------- Checar ----------
+function vistaChecar(){
+  const nombre = (lsGet(LS_NOMBRE)||'').split(' ')[0];
+  const d = st.datos;
+  const ch = d ? d.checadas.filter(c=>!c.anulada) : [];
+  const ops = opcionesChecar(), sigue = ops[0], sec = ops[1];
+  const hoy = iso(new Date());
+  const manana = sumarDias(hoy, 1);
+  const descHoy = descansoDe(hoy), descMan = descansoDe(manana);
+  const deHoyTodas = ch.filter(c=> iso(new Date(c.momento))===hoy);
+  // En descanso no se muestra el botón grande ni "Todavía no checas hoy" (salvo que ya haya checado o lo pida)
+  const descansoVista = !!descHoy && !deHoyTodas.length && st.checarEnDescanso !== hoy && !st.ocupado && !st.error;
+  const terminoDia = !descansoVista && !ops.length;
+  // El regreso de comida lo registra el patrón (sale a comer con ellos)
+  const enComida = !descansoVista && ops[0]==='regreso_comida';
+  const deHoy = ch.filter(c=> iso(new Date(c.momento))===hoy).slice().reverse();
+  const hHoy = horaEntradaDe(hoy), hMan = horaEntradaDe(manana);
+  return `
+    <div style="display:flex; align-items:center; gap:16px;">${fotoTrab(110)}<div style="min-width:0;"><h1 style="font-size:32px;">Hola, ${esc(nombre)}</h1><p class="frase-dia">${fraseDelDia()}</p></div></div>
+    <div style="margin-top:18px;"><div class="reloj" id="reloj">--:--</div><div class="fecha" id="fecha"></div></div>
+    ${descansoVista ? `<div class="card estado-grande">
+        <div class="circ verde">${ico('palma')}</div>
+        <div class="t" style="color:#4ade80;">${descHoy.tipo==='domingo' ? 'Hoy descansas' : 'Descanso obligatorio'}</div>
+        <div class="muted" style="margin-top:4px;">${descHoy.tipo==='domingo' ? 'Es domingo, disfruta tu día.' : esc(descHoy.nombre)}</div>
+        <button class="btn-mini" style="margin-top:18px; font-size:13px;" onclick="st.checarEnDescanso='${hoy}'; render()">¿Te pidieron venir a trabajar? Checar entrada</button>
+      </div>` : terminoDia ? `<div class="card estado-grande">
+        <div class="circ verde">${ico('ok')}</div>
+        <div class="t" style="color:#4ade80;">Ya terminaste tu día</div>
+        <div class="muted" style="margin-top:4px;">Gracias por tu trabajo. ¡Descansa!</div>
+      </div>` : enComida ? `<div class="card estado-grande">
+        <div class="circ" style="background:rgba(45,212,191,.15); color:#2dd4bf;">${ico('comida')}</div>
+        <div class="t" style="color:#2dd4bf;">Estás en tu hora de comida</div>
+        <div class="muted" style="margin-top:4px;">Tu regreso de comida lo registra tu patrón.</div>
+      </div>` : `
+    <button class="btn-checar ${sigue} ${st.ocupado?'cargando':''}" onclick="checar('${sigue}')">
+      ${ico(ICO_TIPO[sigue])}${st.ocupado ? 'Enviando…' : TIPOS[sigue].boton.replace(/^🍽\s*/,'')}
+    </button>
+    ${sec && !st.ocupado ? `<button class="btn-sec" onclick="checar('${sec}')">${sec==='salida' ? 'Ya no regreso: checar salida' : TIPOS[sec].boton.replace(/^🍽\s*/,'')}</button>` : ''}`}
+    ${st.error ? `<p class="error">${esc(st.error)}</p>` : ''}
+    ${descHoy && !descansoVista ? `<div class="aviso-hoy" style="margin:0 0 14px; color:#4ade80; font-weight:700;">${descHoy.tipo==='domingo' ? 'Hoy descansas (domingo)' : 'Hoy es descanso obligatorio (' + esc(descHoy.nombre) + ')'}</div>`
+      : descHoy || terminoDia || enComida || ops[0] !== 'entrada' ? ''   // ya checó su entrada: "Hoy entras" ya no hace falta
+      : hHoy ? `<div class="aviso-hora" style="margin:0 0 14px;"><div class="circ">${ico('reloj')}</div><div><div class="et">HOY ENTRAS A LAS</div><div class="hr">${h12(hHoy)}</div><div class="dia">${diaLargo(hoy)}</div></div></div>` : ''}
+    ${descansoVista ? '' : `<div class="card hoy-card">
+      <h2>Hoy</h2>
+      ${deHoy.length ? `<div class="md-linea">${deHoy.slice().sort((x,y)=> new Date(x.momento) - new Date(y.momento)).map((c,k,arr)=>`<div class="md-paso">
+          <div class="md-riel"><span class="md-punto ${k===0?'check':''}">${k===0?'<svg viewBox="0 0 24 24"><path d="M6 12l4 4 8-8"/></svg>':''}</span>${k===arr.length-1?'':'<span class="md-barra"></span>'}</div>
+          <div class="md-hora" style="flex:1; justify-content:space-between;"><span class="${TIPOS[c.tipo].clase}">${TIPOS[c.tipo].txt}</span><span>${hora12(c.momento)}${c.fuera_de_rango?' <span class="rojo">⚠</span>':''}</span></div>
+        </div>`).join('')}</div>` : '<p class="muted" style="font-size:14px; margin:6px 0;">Todavía no checas hoy.</p>'}
+    </div>`}
+    <div id="extra-vivo">${htmlExtraHoy()}</div>
+    ${descMan ? `<p class="manana-peq">Mañana descansas<br>${descMan.tipo==='festivo' ? esc(descMan.nombre) : 'domingo'}</p>`
+      : hMan ? `<p class="manana-peq">Mañana entras a las <b>${h12(hMan)}</b><br>${diaLargo(manana)}</p>` : ''}
+    ${avisoRetardos()}`;
+}
+function iniciarReloj(){
+  if(st.relojTimer) clearInterval(st.relojTimer);
+  const pintar = ()=>{
+    const r = document.getElementById('reloj'), f = document.getElementById('fecha'); if(!r) return;
+    const a = new Date();
+    r.textContent = a.toLocaleTimeString('es-MX',{hour:'numeric', minute:'2-digit'});
+    f.textContent = may(a.toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'}));
+  };
+  let n = 0;
+  pintar(); st.relojTimer = setInterval(()=>{ pintar(); if(++n % 3 === 0){ const e = document.getElementById('extra-vivo'); if(e) e.innerHTML = htmlExtraHoy(); } }, 10000);
+}
+
+let promesaUbicacion = null;
+function pedirUbicacion(){
+  return new Promise(res=>{
+    if(!navigator.geolocation){ res(null); return; }
+    navigator.geolocation.getCurrentPosition(p=> res({ lat:p.coords.latitude, lng:p.coords.longitude }), ()=> res(null),
+      { enableHighAccuracy:true, timeout:15000, maximumAge:0 });
+  });
+}
+let stream = null, detector = null, escaneando = false, canvasTmp = null;
+function cargarJsQR(){
+  return new Promise((res, rej)=>{
+    if(window.jsQR) return res();
+    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+    s.onload = ()=> res(); s.onerror = ()=> rej(new Error('jsqr')); document.head.appendChild(s);
+  });
+}
+// Entrada y salida: en el taller con el QR. Comida: en la calle, sin QR (solo se guarda la ubicación).
+// Pregunta dentro de la app (sin ventanas del navegador)
+function pregunta(texto, si, no){
+  return new Promise(res=>{
+    const cont = document.getElementById('resultado');
+    cont.style.background = 'rgba(0,0,0,0.85)';
+    cont.innerHTML = `<div class="card" style="max-width:340px; width:100%; text-align:center; padding:22px;">
+      <p style="font-size:19px; font-weight:700; margin:0 0 18px;">${esc(texto)}</p>
+      <button class="btn" id="pq-si">${esc(si||'Sí')}</button>
+      <button class="btn-ghost" id="pq-no" style="margin-top:10px;">${esc(no||'Cancelar')}</button></div>`;
+    cont.style.display = 'flex';
+    const fin = v=>{ cont.style.display = 'none'; res(v); };
+    document.getElementById('pq-si').onclick = ()=> fin(true);
+    document.getElementById('pq-no').onclick = ()=> fin(false);
+  });
+}
+async function checar(tipo){
+  if(tipo==='salida_comida' || tipo==='regreso_comida'){
+    if(st.ocupado) return;
+    if(!(await pregunta(tipo==='salida_comida' ? '¿Sales a comer ahora?' : '¿Ya regresaste de comer?', tipo==='salida_comida' ? 'Sí, salgo a comer' : 'Sí, ya regresé'))) return;
+    st.error = ''; st.tipoChecar = tipo;
+    promesaUbicacion = pedirUbicacion();
+    enviarChecada(null);
+    return;
+  }
+  abrirScanner(tipo);
+}
+async function abrirScanner(tipo){
+  if(st.ocupado) return;
+  st.error = ''; st.tipoChecar = tipo || null;
+  promesaUbicacion = pedirUbicacion();
+  try{
+    if(!detector && 'BarcodeDetector' in window){
+      try{ const f = await BarcodeDetector.getSupportedFormats(); if(f.includes('qr_code')) detector = new BarcodeDetector({ formats:['qr_code'] }); }catch(e){ detector = null; }
+    }
+    if(!detector) await cargarJsQR();
+    stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' } }, audio:false });
+  }catch(err){
+    st.error = err && err.name==='NotAllowedError' ? 'Necesitas dar permiso a la cámara para checar. Revisa los permisos de Chrome.' : 'No se pudo abrir la cámara.';
+    render(); return;
+  }
+  const video = document.getElementById('video');
+  document.querySelector('#scanner .txt').textContent = 'Escanea el QR para: ' + (st.tipoChecar ? TIPOS[st.tipoChecar].txt.toUpperCase() : 'CHECAR');
+  video.srcObject = stream;
+  document.getElementById('scanner').style.display = 'flex';
+  await video.play().catch(()=>{});
+  escaneando = true; buscarQR();
+}
+function cerrarScanner(){
+  escaneando = false;
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
+  document.getElementById('scanner').style.display = 'none';
+}
+async function buscarQR(){
+  if(!escaneando) return;
+  const video = document.getElementById('video'); let texto = null;
+  try{
+    if(video.readyState >= 2){
+      if(detector){ const c = await detector.detect(video); if(c && c.length) texto = c[0].rawValue; }
+      else if(window.jsQR){
+        const w = video.videoWidth, h = video.videoHeight;
+        if(w && h){
+          const e = Math.min(1, 640/Math.max(w,h));
+          if(!canvasTmp) canvasTmp = document.createElement('canvas');
+          canvasTmp.width = Math.round(w*e); canvasTmp.height = Math.round(h*e);
+          const ctx = canvasTmp.getContext('2d', { willReadFrequently:true });
+          ctx.drawImage(video, 0, 0, canvasTmp.width, canvasTmp.height);
+          const img = ctx.getImageData(0, 0, canvasTmp.width, canvasTmp.height);
+          const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts:'dontInvert' });
+          if(r) texto = r.data;
+        }
+      }
+    }
+  }catch(e){}
+  if(texto){ if(navigator.vibrate) navigator.vibrate(80); cerrarScanner(); enviarChecada(texto.trim()); return; }
+  setTimeout(buscarQR, 200);
+}
+async function enviarChecada(qr){
+  st.ocupado = true; render();
+  const ubic = await Promise.race([ promesaUbicacion || Promise.resolve(null), new Promise(r=> setTimeout(()=> r(null), 12000)) ]);
+  try{
+    const r = await rpc('gr_app_checar', { p_token: lsGet(LS_TOKEN), p_qr: qr, p_lat: ubic?ubic.lat:null, p_lng: ubic?ubic.lng:null, p_tipo: st.tipoChecar });
+    st.ocupado = false;
+    if(!r.ok){ st.error = r.error || 'No se pudo checar.'; render(); return; }
+    mostrarResultado(r, !ubic);
+    cargar();
+  }catch(e){
+    st.ocupado = false;
+    if(e.message==='sesion') return;
+    st.error = 'Sin conexión. Tu checada NO se guardó. Revisa el internet e intenta otra vez.';
+    render();
+  }
+}
+function mostrarResultado(r, sinGps){
+  const T = TIPOS[r.tipo] || TIPOS.entrada, cont = document.getElementById('resultado');
+  cont.style.background = T.fondo;
+  let aviso = '';
+  if(r.repetida) aviso = `<div class="aviso">Ya habías checado hace un momento. No se guardó otra vez.</div>`;
+  else if(r.fuera_de_rango) aviso = `<div class="aviso">${sinGps ? 'No se pudo leer tu ubicación' : 'Tu ubicación aparece lejos del taller'}. La checada sí se guardó, pero tu patrón la va a revisar.${sinGps?' Activa la ubicación del celular.':''}</div>`;
+  cont.innerHTML = `
+    <div style="font-size:70px;">${T.emoji}</div>
+    <div class="grande">${T.grande}</div>
+    <div class="hora">${hora12(r.momento)}</div>
+    <div style="font-size:18px; color:rgba(255,255,255,0.8); margin-top:6px;">${esc(r.nombre)}</div>
+    ${aviso}
+    <button class="btn-ghost" style="margin-top:30px; max-width:300px; border-color:rgba(255,255,255,0.4);" onclick="document.getElementById('resultado').style.display='none'">Listo</button>`;
+  cont.style.display = 'flex';
+}
+
+// ---------- Mis días ----------
+function esFaltaNombre(n){ return RG.cat(n)==='falta'; }   // solo la falta injustificada es falta
+// Color de cada tipo de incidencia: rojo faltas · naranja sin goce/suspensión · azul vacaciones · morado incapacidades · amarillo con goce
+function claseIncidencia(n){
+  const s = String(n||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
+  if(/SIN GOCE|JUSTIFICADA$|JUSTIFICADA\)|SUSPENSION/.test(s) && !/INJUSTIFICADA/.test(s)) return 'nar';
+  if(/FALTA/.test(s)) return 'mal';
+  if(/VACACION/.test(s)) return 'azul';
+  if(/INCAPACIDAD/.test(s)) return 'mor';
+  return 'inc';
+}
+const COLOR_INC = { mal:'#f87171', nar:'#fb923c', azul:'#60a5fa', mor:'#c084fc', inc:'#fbbf24' };
+
+function nombreIncidencia(id){ const i = st.datos && st.datos.incidencias.find(x=>x.id===id); return i ? i.nombre : 'Incidencia'; }
+function vistaDias(){
+  const d = st.datos; if(!d) return '<p class="muted">Cargando…</p>';
+  const hoy = iso(new Date());
+  if(!st.semana) st.semana = lunesDe(hoy);
+  const lunes = st.semana, dias = [];
+  for(let i=0;i<7;i++) dias.push(sumarDias(lunes, i));
+  if(lunes < st.desde) { cargar(sumarDias(lunes, -28)); }
+  const pill = (txt, tipo)=> `<div class="md-pill ${tipo}">${txt}</div>`;
+  const TXT = { entrada:'Entrada', salida_comida:'Salida a comer', regreso_comida:'Regreso de comer', salida:'Salida' };
+  const h24 = m=> { const x = new Date(m); return String(x.getHours()).padStart(2,'0') + ':' + String(x.getMinutes()).padStart(2,'0'); };
+  const fCorta = f=> { const x = fechaD(f); const w = x.toLocaleDateString('es-MX',{weekday:'short'}).replace('.',''); return w.charAt(0).toUpperCase() + w.slice(1,3) + ' ' + String(x.getDate()).padStart(2,'0') + '/' + String(x.getMonth()+1).padStart(2,'0'); };
+  const tarjetas = dias.map(f=>{
+    const a = d.asistencia.find(x=>x.fecha===f);
+    const ch = d.checadas.filter(c=> iso(new Date(c.momento))===f).slice().sort((x,y)=> new Date(x.momento) - new Date(y.momento));
+    if(f > hoy && !a && !ch.length) return '';
+    let res;
+    if(a && a.tipo==='trabajado') res = a.hora_salida ? `<div class="dl-res">${a.hora_entrada}–${a.hora_salida} · <b>${hmm(horasDia(a))} h</b></div>` : `<div class="dl-res">${a.hora_entrada||''}– · <span style="color:#f87171;">sin salida</span></div>`;
+    else if(a){ const n = nombreIncidencia(a.incidencia_id); res = `<div class="dl-res ${claseIncidencia(n)}">${esc(n)}</div>`; }
+    else if(ch.length) res = '';
+    else { const l = leyendaDiaTipo(f, hoy); res = `<div class="dl-res ${l && l.tipo==='desc' ? 'desc' : l && l.tipo==='mal' ? 'mal' : ''}">${l ? l.txt : 'Sin registro'}</div>`; }
+    const lineas = ch.map(c=> `<div class="dl-lin ${c.anulada ? 'anul' : ''}"><span class="t">${h24(c.momento)} ${TXT[c.tipo]||c.tipo}</span>${c.origen==='correccion' ? `<span class="dl-mot">corregida${c.motivo ? ': ' + esc(c.motivo) : ''}</span>` : ''}</div>`
+      + (c.anulada ? `<div class="dl-anul">anulada${c.anulada_motivo ? ': ' + esc(c.anulada_motivo) : ''}</div>` : '')).join('');
+    const hER = horaEntradaDe(f), mtR = retardoDe(a);
+    const retR = mtR ? `<div class="dl-ret">⏰ Retardo: llegaste ${mtR} min tarde (entrada ${h12(hER)})</div>` : '';
+    const cq = consultaDe(f);
+    const marcas = (anticipada(f) ? `<div style="font-size:12.5px; color:#60a5fa; font-weight:700; margin-top:3px;">🕗 Entrada anticipada autorizada: tu tiempo cuenta desde tu checada</div>` : '')
+      + (cq && a ? `<div style="font-size:12.5px; color:#c084fc; font-weight:700; margin-top:3px;">🏥 Consulta IMSS ${cq.constancia ? 'con constancia: día pagado completo' : 'sin constancia: se pagan solo las horas trabajadas. Entrega tu constancia a más tardar el siguiente día hábil.'}</div>` : '');
+    return `<div class="dl-dia"><div class="dl-cab"><div class="dl-fecha ${f===hoy ? 'hoy' : ''}">${fCorta(f)}</div>${res}</div>${retR}${marcas}${lineas}</div>`;
+  }).join('');
+  const sem = calcularSemana(lunes), S = sem.semanal;
+  const pct = S.jornada ? Math.min(1, S.trabajadas / S.jornada) : 0;
+  const R = 52, C = 2*Math.PI*R;
+  const faltan = Math.max(0, Math.round((S.jornada - S.trabajadas)*2)/2);
+  const nFaltas = d.asistencia.filter(a=> a.fecha>=lunes && a.fecha<=dias[6] && a.tipo==='incidencia' && esFaltaNombre(nombreIncidencia(a.incidencia_id))).length;
+  return `
+    <h1>Mis días</h1>
+    <div class="md-semana">
+      <button class="md-flecha" onclick="moverSemana(-1)" aria-label="Semana anterior"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="md-rango">${diaCorto(lunes).replace(' de ',' ')} – ${diaCorto(dias[6]).replace(' de ',' ')}</div>
+      <button class="md-flecha" onclick="moverSemana(1)" aria-label="Semana siguiente" ${lunes>=lunesDe(hoy)?'disabled':''}><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="md-resumen">
+      <div class="md-anillo">
+        <svg viewBox="0 0 130 130"><circle cx="65" cy="65" r="${R}" class="fondo"/><circle cx="65" cy="65" r="${R}" class="avance" style="${pct ? '' : 'stroke-opacity:0'}" stroke-dasharray="${(C*pct).toFixed(1)} ${C.toFixed(1)}"/></svg>
+        <div class="md-cifra"><b style="font-size:${hmm(S.trabajadas).length > 4 ? 24 : 28}px;">${hmm(S.trabajadas)}</b><span>de ${S.jornada} h</span></div>
+        <div class="md-etq">horas de la semana</div>
+      </div>
+      <div class="md-stats">
+        <div><b>${sem.diasTrabajados}</b><span>días trabajados</span></div>
+        <div><b>${hmm(sem.horasExtra)}</b><span>horas extra</span></div>
+        <div><b class="${nFaltas ? 'rojo' : ''}">${nFaltas}</b><span>faltas</span></div>
+        <div><b>${sem.diasIncidencia}</b><span>incidencias</span></div>
+      </div>
+    </div>
+    ${lunes >= lunesDe(hoy) && faltan > 0 ? `<p class="md-falta">Te faltan <b>${hmm(faltan)} h</b> para completar la semana.</p>` : ''}
+    <div class="dl-dias">${tarjetas || '<p class="muted">Sin registros esta semana.</p>'}</div>
+    <details class="md-reglas" ${st.reglasAbiertas ? 'open' : ''} ontoggle="st.reglasAbiertas=this.open">
+      <summary>Reglas y horarios <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></summary>
+      <p>Tu horario: lunes a viernes de 9:00 a 6:00 con 1 hora de comida (8 horas de trabajo) y sábado ${(()=>{ const h = jornadaDia(sumarDias(lunes,5)); return h ? h + ' horas de corrido desde las 9:00 (incluye media hora de descanso pagada)' : 'no se trabaja'; })()}. La comida no cuenta como tiempo trabajado. Si llegas antes de tu hora, el tiempo cuenta desde tu hora de entrada, salvo que tu patrón te haya pedido llegar antes.</p>
+      <p>Retardo: llegar más de ${Number(d.tolerancia_min || 15)} minutos después de tu hora. Con el segundo retardo de la semana pierdes el bono de puntualidad.</p>
+      <p>Tiempo extra: cada día, los minutos que trabajes después de tu jornada de ese día. Se pagan dobles hasta 4 horas por día, en máximo 4 días y hasta ${Math.round(RG.topeDoblesMin(RG.anioSemana(lunes))/60)} horas a la semana; lo demás se paga triple.</p>
+      <p>Domingo: se paga completo si trabajas toda la semana; por cada falta injustificada se descuenta 1/6.</p>
+      <p>E = entrada, C = salió a comer, R = regresó, S = salida. <svg class="md-edit" viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg> = registrada por tu patrón; tachada = anulada. Abajo de cada día ves el motivo. Si ves algo mal, avísale.</p>
+    </details>`;
+}
+// Igual que leyendaDia pero en forma de etiqueta para el nuevo diseño
+function hmm(h){ const m = Math.round(Number(h||0)*60); return Math.floor(m/60) + ':' + String(m%60).padStart(2,'0'); }
+function leyendaDiaTipo(f, hoy){
+  const t = (st.datos && st.datos.trabajador) || {};
+  if((t.fecha_ingreso && f < t.fecha_ingreso) || (t.fecha_baja && f > t.fecha_baja)) return null;
+  const d = descansoDe(f);
+  if(d) return { txt: d.tipo==='domingo' ? 'Descanso' : 'Descanso obligatorio · ' + esc(d.nombre), tipo:'desc' };
+  const cq = consultaDe(f);
+  if(cq) return { txt: 'Consulta IMSS ' + (cq.constancia ? 'con constancia' : 'sin constancia'), tipo: cq.constancia ? 'desc' : 'mal' };
+  if(f < hoy) return { txt:'Falta', tipo:'mal' };
+  return null;
+}
+// Leyenda de un día sin checadas ni incidencia (solo se muestra, no se guarda nada)
+function leyendaDia(f, hoy){
+  const t = (st.datos && st.datos.trabajador) || {};
+  if((t.fecha_ingreso && f < t.fecha_ingreso) || (t.fecha_baja && f > t.fecha_baja)) return '';
+  const d = descansoDe(f);
+  if(d) return `<strong style="color:#4ade80;">${d.tipo==='domingo' ? 'Descanso' : 'Descanso obligatorio · ' + esc(d.nombre)}</strong>`;
+  if(f < hoy) return '<strong class="rojo">Falta</strong>';
+  return '<span class="muted">—</span>';
+}
+function moverSemana(n){ st.semana = sumarDias(st.semana, 7*n); render(); }
+
+// ---------- Vacaciones ----------
+function vistaVacaciones(){
+  const d = st.datos; if(!d) return '<p class="muted">Cargando…</p>';
+  const v = d.vacaciones || {};
+  const R = 52, C = 2*Math.PI*R;
+  let arriba;
+  if(!v.tiene_fecha) arriba = `<div class="card" style="margin-top:16px;"><p class="muted" style="margin:0;">Tu fecha de ingreso no está registrada. Pídele a tu patrón que la capture.</p></div>`;
+  else {
+    const corr = v.anios < 1 ? 0 : Number(v.corresponden||0), disp = v.anios < 1 ? 0 : Number(v.disponibles||0), usados = v.anios < 1 ? 0 : Number(v.usados||0);
+    const pct = corr ? Math.min(1, disp / corr) : 0;
+    arriba = `<div class="vac-anillo">
+      <div class="md-anillo">
+        <svg viewBox="0 0 130 130"><circle cx="65" cy="65" r="${R}" class="fondo"/><circle cx="65" cy="65" r="${R}" class="avance" style="${pct ? 'stroke:#30d158' : 'stroke-opacity:0'}" stroke-dasharray="${(C*pct).toFixed(1)} ${C.toFixed(1)}"/></svg>
+        <div class="md-cifra" style="top:50px; display:flex; flex-direction:column; align-items:center; line-height:1.1;"><b style="font-size:30px;">${disp}</b><span>de ${corr} días</span></div>
+        <div class="md-etq">disponibles</div>
+      </div>
+      <div class="md-stats">
+        <div><b>${corr}</b><span>te corresponden</span></div>
+        <div><b>${usados}</b><span>ya tomaste</span></div>
+        <div><b>${v.anios||0}</b><span>${(v.anios||0)===1?'año':'años'} cumplidos</span></div>
+        <div><b>${v.dias_proximo||0}</b><span>al cumplir ${(v.anios||0)+1}</span></div>
+      </div>
+    </div>
+    <p class="md-falta">${v.anios < 1 ? `Las vacaciones se ganan al cumplir el primer año: el <b>${diaLargo(v.proximo_aniversario)}</b> tendrás <b>${v.dias_proximo} días</b>.` : `Periodo: ${conAnio(v.desde)} al ${conAnio(v.hasta)}. El ${conAnio(v.proximo_aniversario)} te tocarán ${v.dias_proximo} días.`}</p>`;
+  }
+  const tomadas = (d.vacaciones_dias||[]).map(f=>`<div><span class="punto"></span>${diaLargo(f)}</div>`).join('');
+  return `
+    <h1>Vacaciones</h1>
+    ${arriba}
+    <h2>Días de vacaciones tomados</h2>
+    ${tomadas ? `<div class="lista-dias">${tomadas}</div>` : '<div class="card"><p class="muted" style="margin:0;">Ninguno en los últimos 2 años.</p></div>'}
+    <details class="md-reglas"><summary>Reglas <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></summary>
+      <p>Días según la Ley Federal del Trabajo: 12 el primer año, 14 el segundo, 16 el tercero, 18 el cuarto, 20 el quinto y después 2 más cada 5 años.</p>
+      <p>Para pedir vacaciones habla con tu patrón.</p></details>`;
+}
+
+// ===REGLAS GRIMAR=== (vigentes desde el 07-dic-2026)
+// Este bloque es IGUAL en la app del taller y en la del empleado. Se edita en build/reglas.js
+// y se copia a la app del empleado con: python3 sincronizar_reglas.py
+const RG = {
+  norm(s){ return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim(); },
+  // Tipo de incidencia según su nombre
+  cat(nombre){
+    const s = RG.norm(nombre);
+    if(/INCAPACIDAD/.test(s)) return 'incapacidad';
+    if(/PATERNIDAD/.test(s)) return 'paternidad';
+    if(/SUSPENSION/.test(s)) return 'suspension';
+    if(/SIN GOCE/.test(s)) return 'singoce';
+    if(/CON GOCE/.test(s)) return 'congoce';
+    if(s.startsWith('VACACIONES')) return /A CUENTA|PATRON/.test(s) ? 'vaccuenta' : 'vacsol';
+    if(/FALTA/.test(s)) return 'falta';
+    return 'otra';
+  },
+  // Sábado de corrido (incluye media hora de descanso que cuenta como trabajada), para no pasar del máximo legal:
+  // 2026: 9:00–17:00 (8 h → 48 h/sem) · 2027: 9:00–15:00 (6 h → 46) · 2028: 4 h (44) · 2029: 2 h (42) · 2030: no se trabaja (40)
+  sabadoHoras(anio, cfg){
+    if(cfg != null && cfg !== '') return Number(cfg);
+    if(anio <= 2026) return 8; if(anio === 2027) return 6; if(anio === 2028) return 4; if(anio === 2029) return 2; return 0;
+  },
+  // Tope semanal de horas dobles (art. 66 LFT y 4° transitorio de la reforma de 2026)
+  topeDoblesMin(anio){ return anio <= 2027 ? 540 : anio === 2028 ? 600 : anio === 2029 ? 660 : 720; },
+  // Año que manda en la semana: el del jueves
+  anioSemana(lunesISO){ const d = new Date(lunesISO + 'T00:00:00'); d.setDate(d.getDate() + 3); return d.getFullYear(); },
+  // Reparte los minutos extra de cada día (lunes → sábado, en orden):
+  // dobles hasta 4 h por día, en máximo 4 días y hasta el tope semanal; lo demás, triples.
+  repartirExtras(dias, anio){
+    const tope = RG.topeDoblesMin(anio); let dobles = 0, triples = 0, diasDobles = 0; const porDia = [];
+    dias.forEach(x=>{ const min = Math.max(0, Math.round(x.min || 0)); if(!min) return;
+      let d = 0;
+      if(diasDobles < 4){ d = Math.max(0, Math.min(min, 240, tope - dobles)); if(d > 0) diasDobles++; }
+      dobles += d; triples += min - d;
+      porDia.push({ fecha: x.fecha, min, dobles: d, triples: min - d }); });
+    return { dobles, triples, porDia, tope, excedeTriples: triples > 240 };
+  },
+  // Premios de la semana. dias = [{ fecha, trabajado, cat, festivo, sinRegistro, retardo, consulta:{constancia} }]
+  //  · Falta injustificada / día sin registro, vacaciones solicitadas, permiso con goce o suspensión → sin premios.
+  //  · Permiso sin goce o consulta del IMSS sin constancia → pierde asistencia.
+  //  · 2 o más retardos (más de la tolerancia) → pierde puntualidad.
+  //  · No afectan: vacaciones a cuenta (patrón), festivos, incapacidades, consulta con constancia, paternidad.
+  //  · Semana sin ningún día trabajado → no hay premios.
+  premios(dias){
+    if(!dias.some(d=> d.trabajado)) return null;
+    const ambos = [], soloA = [], ret = dias.filter(d=> d.retardo);
+    const TXT = { falta:'Falta injustificada', vacsol:'Vacaciones solicitadas', congoce:'Permiso con goce', suspension:'Suspensión', singoce:'Permiso sin goce' };
+    dias.forEach(d=>{
+      if(d.sinRegistro) ambos.push({ fecha: d.fecha, txt: 'Falta (sin registro)' });
+      if(d.cat && !d.festivo){
+        if(['falta','vacsol','congoce','suspension'].includes(d.cat)) ambos.push({ fecha: d.fecha, txt: TXT[d.cat] });
+        else if(d.cat === 'singoce') soloA.push({ fecha: d.fecha, txt: TXT.singoce });
+      }
+      if(d.consulta && !d.consulta.constancia) soloA.push({ fecha: d.fecha, txt: 'Consulta IMSS sin constancia' });
+    });
+    const mP = ambos.slice(); if(ret.length >= 2) mP.push({ fecha: null, txt: ret.length + ' retardos' });
+    const mA = ambos.concat(soloA);
+    return { ret, ambos, soloA, puntualidad: { aplica: !mP.length, motivos: mP }, asistencia: { aplica: !mA.length, motivos: mA } };
+  },
+  // Sueldo de lunes a sábado + domingo (séptimo día). dias = [{ pago:'completo'|'cero'|'horas', horas, falta }]
+  // Domingo: completo si trabajó toda la semana; se descuenta 1/6 por cada falta injustificada.
+  sueldo(SD, dias){
+    let completos = 0, parcial = 0, horasParciales = 0, faltas = 0;
+    dias.forEach(d=>{
+      if(d.falta) faltas++;
+      if(d.pago === 'completo') completos++;
+      else if(d.pago === 'horas'){ horasParciales += d.horas || 0; parcial += Math.min(SD, (d.horas || 0) * SD / 8); }
+    });
+    const sextos = Math.max(0, dias.length - faltas);
+    return { completos, parcial, horasParciales, faltas, transcurridos: dias.length, sextos,
+             sueldoDias: SD * completos + parcial, septimo: SD * sextos / 6 };
+  },
+  // Vacaciones por años cumplidos (art. 76 LFT)
+  diasVacaciones(a){ if(a < 1) return 0; if(a <= 5) return [0,12,14,16,18,20][a]; if(a <= 10) return 22; if(a <= 15) return 24; if(a <= 20) return 26; if(a <= 25) return 28; return 30; }
+};
+// ===FIN REGLAS===
+// Marcas que pone el patrón: entrada anticipada autorizada y consulta del IMSS
+function marcaDe(f, tipo){ return ((st.datos && st.datos.marcas) || []).find(m=> m.fecha===f && m.tipo===tipo) || null; }
+function anticipada(f){ return !!marcaDe(f, 'entrada_anticipada'); }
+function consultaDe(f){ const m = marcaDe(f, 'consulta_imss'); return m ? { constancia: !!m.constancia } : null; }
+function retardoDe(a){
+  if(!a || a.tipo!=='trabajado' || !a.hora_entrada || descansoDe(a.fecha) || consultaDe(a.fecha) || anticipada(a.fecha)) return 0;
+  const hE = horaEntradaDe(a.fecha); if(!hE) return 0;
+  const m = minHHMM(a.hora_entrada) - minHHMM(hE);
+  return m > Number((st.datos && st.datos.tolerancia_min) || 15) ? m : 0;
+}
+// ---------- Horas por semana (igual que la plataforma del patrón) ----------
+const JORNADA_POR_ANIO = { 2026:48, 2027:46, 2028:44, 2029:42, 2030:40 };
+const EXTRAS_SEMANALES_DESDE = '2026-11-30';
+function jornadaSemanal(lunes){ const j = fechaD(lunes); j.setDate(j.getDate()+3); const y = j.getFullYear(); return JORNADA_POR_ANIO[y] || (y > 2030 ? 40 : 48); }
+function minHHMM(h){ if(!h) return null; const [a,b] = String(h).split(':').map(Number); return a*60 + (b||0); }
+function horasDia(a){
+  if(!a || a.tipo!=='trabajado' || !a.hora_entrada || !a.hora_salida) return 0;
+  // El tiempo cuenta desde la hora de entrada del día: llegar antes no suma horas
+  // (si tu patrón autorizó entrada anticipada, ese día cuenta desde tu checada)
+  const hE = a.fecha && !anticipada(a.fecha) ? horaEntradaDe(a.fecha) : null;
+  const ini = hE ? Math.max(minHHMM(a.hora_entrada), minHHMM(hE)) : minHHMM(a.hora_entrada);
+  const span = minHHMM(a.hora_salida) - ini; if(span <= 0) return 0;
+  // comida registrada: lo real; si no se registró, lunes a viernes se resta 1 h; el sábado es de corrido
+  const sab = a.fecha && fechaD(a.fecha).getDay()===6;
+  const comida = a.comida_min!=null ? Number(a.comida_min) : (!sab && span > 360 ? Number((st.datos && st.datos.comida_min) || 60) : 0);
+  return Math.round((span - comida) / 60 * 100) / 100;
+}
+// Horas de la jornada de cada día: L-V 8 h; sábado según el año; domingos y festivos son descanso (null)
+function jornadaDia(f){
+  if(descansoDe(f)) return null;
+  const d = fechaD(f), y = d.getFullYear();
+  if(d.getDay()===6) return RG.sabadoHoras(y);
+  return 8;
+}
+
+
+
+
+// Premios de la semana: mismas reglas que la app del taller (RG.premios)
+function premiosSemana(lunes){
+  const d = st.datos, hoy = d.hoy, t = d.trabajador, dias = [];
+  for(let i=0;i<7;i++){ const f = sumarDias(lunes, i);
+    if(t.fecha_ingreso && f < t.fecha_ingreso) continue;
+    const a = d.asistencia.find(x=> x.fecha===f);
+    const cq = consultaDe(f);
+    dias.push({ fecha:f, trabajado: !!(a && a.tipo==='trabajado'), cat: a && a.tipo==='incidencia' ? RG.cat(nombreIncidencia(a.incidencia_id)) : null,
+      festivo: !!festivoDe(f), sinRegistro: !a && !cq && i < 6 && f < hoy && !descansoDe(f), retardo: !!retardoDe(a), consulta: cq });
+  }
+  const r = RG.premios(dias);
+  const bp = d.bono_puntualidad ? Number(d.bono_puntualidad.monto) : 0, ba = d.bono_asistencia ? Number(d.bono_asistencia.monto) : 0;
+  const ret = dias.filter(x=> x.retardo).map(x=> d.asistencia.find(a=> a.fecha===x.fecha));
+  const txt = l=> l.map(x=> x.txt.toLowerCase()).filter((v,i,arr)=> arr.indexOf(v)===i).join(', ');
+  const bonos = [];
+  if(r){
+    if(bp > 0) bonos.push({ n:'Bono de puntualidad', m:bp, motivo: r.puntualidad.aplica ? '' : txt(r.puntualidad.motivos) });
+    if(ba > 0) bonos.push({ n:'Bono de asistencia', m:ba, motivo: r.asistencia.aplica ? '' : txt(r.asistencia.motivos) });
+  }
+  return { bonos, ret, r, ambos: r ? r.ambos : [], soloA: r ? r.soloA : [], bp, ba, trabajados: dias.filter(x=> x.trabajado).length };
+}
+// ---------- Aviso de retardos de la semana (pantalla principal) ----------
+function avisoRetardos(){
+  const d = st.datos; if(!d) return '';
+  const pr = premiosSemana(lunesDe(d.hoy)), tol = Number(d.tolerancia_min || 15);
+  const dia = a=> { const x = fechaD(a.fecha); const w = x.toLocaleDateString('es-MX',{weekday:'long'}); return w + ' ' + x.getDate() + ' a las ' + h12(a.hora_entrada).replace(/\.$/,''); };
+  const caja = (color, ico, titulo, texto)=> `<div class="card" style="margin:16px 0 4px; padding:10px 14px; border-color:${color}; background:${color}14; display:flex; gap:10px; align-items:flex-start;">
+      <div style="font-size:18px; line-height:1.2;">${ico}</div>
+      <div><div style="font-weight:700; font-size:14px; color:${color};">${titulo}</div><div style="font-size:12.5px; margin-top:2px; line-height:1.35; color:var(--text2);">${texto}</div></div></div>`;
+  if(!pr.bp && !pr.ba) return '';
+  if(pr.ambos.length) return caja('#f87171', '⛔', 'Esta semana no hay premios', 'Por ' + esc(pr.ambos.map(x=> x.txt.toLowerCase()).filter((v,i,a)=> a.indexOf(v)===i).join(', ')) + ', esta semana no se pagan los bonos de puntualidad ni de asistencia.');
+  if(pr.soloA.length && pr.ba) return caja('#f87171', '⛔', 'Perdiste el bono de asistencia', 'Por ' + esc(pr.soloA.map(x=> x.txt.toLowerCase()).filter((v,i,a)=> a.indexOf(v)===i).join(', ')) + '. Si entregas la constancia del IMSS a tiempo, tu patrón lo corrige.' + (pr.ret.length === 1 && pr.bp ? ' Llevas 1 retardo: con otro pierdes también el de puntualidad.' : ''));
+  if(pr.ret.length >= 2) return caja('#f87171', '⏰', 'Perdiste el bono de puntualidad', 'Llevas ' + pr.ret.length + ' retardos esta semana (' + pr.ret.map(dia).join(', ') + '). El de asistencia lo conservas si no faltas.');
+  if(pr.ret.length === 1 && pr.bp) return caja('#f59e0b', '⚠️', 'Tienes 1 retardo esta semana', 'Llegaste tarde el ' + dia(pr.ret[0]) + '. <b>Con otro retardo pierdes tu bono de puntualidad de ' + fmt(pr.bp) + '.</b> Tu tolerancia es de ' + tol + ' minutos.');
+  return '';
+}
+// ---------- Contador de tiempo extra de HOY (en vivo) ----------
+function extraHoy(){
+  const d = st.datos; if(!d) return null;
+  const hoy = d.hoy, jd = jornadaDia(hoy); if(jd == null) return null;
+  const l = (d.checadas||[]).filter(c=> !c.anulada && iso(new Date(c.momento))===hoy).sort((a,b)=> a.momento.localeCompare(b.momento));
+  const ent = l.find(c=> c.tipo==='entrada'); if(!ent) return null;
+  const sal = [...l].reverse().find(c=> c.tipo==='salida' && c.momento > ent.momento);
+  const hE = anticipada(hoy) ? null : horaEntradaDe(hoy);
+  const ini = Math.max(new Date(ent.momento).getTime(), hE ? new Date(hoy + 'T' + hE + ':00').getTime() : 0);
+  const fin = sal ? new Date(sal.momento).getTime() : Date.now();
+  let comida = 0, marco = false, desde = null, comiendo = false;
+  l.forEach(c=>{ const m = new Date(c.momento).getTime(); if(m <= ini || m > fin) return;
+    if(c.tipo==='salida_comida'){ desde = m; marco = true; }
+    else if((c.tipo==='regreso_comida' || c.tipo==='entrada') && desde){ comida += m - desde; desde = null; } });
+  if(desde && !sal){ comida += fin - desde; comiendo = true; }
+  const cMin = fechaD(hoy).getDay()===6 ? 0 : (Number(d.comida_min || 60) || 60);
+  const span = Math.max(0, (fin - ini) / 60000);
+  let comidaMin = comida / 60000; if(!marco && span > 360) comidaMin = cMin;
+  const extra = Math.floor(span - comidaMin - jd*60);
+  const iniciaExtra = new Date(ini + (jd*60 + comidaMin + (!marco && span <= 360 ? cMin : 0)) * 60000);
+  const lunes = lunesDe(hoy), previos = [];
+  for(let i=0;i<6;i++){ const f = sumarDias(lunes, i); if(f >= hoy) break; const a = d.asistencia.find(x=> x.fecha===f && x.tipo==='trabajado'); const j = jornadaDia(f);
+    previos.push({ fecha:f, min: a && j != null ? Math.max(0, Math.round(horasDia(a)*60) - j*60) : 0 }); }
+  const hora = Number(d.trabajador.sueldo_diario||0) / 8, ex = Math.max(0, extra), anio = RG.anioSemana(lunes);
+  const r0 = RG.repartirExtras(previos, anio), r1 = RG.repartirExtras(previos.concat([{ fecha:hoy, min:ex }]), anio);
+  const dob = r1.dobles - r0.dobles, tri = r1.triples - r0.triples;
+  return { extra: ex, corriendo: extra > 0 && !sal && !comiendo, termino: !!sal, iniciaExtra, monto: dob/60*hora*2 + tri/60*hora*3 };
+}
+function htmlExtraHoy(){
+  const x = extraHoy(); if(!x) return '';
+  const h = x.iniciaExtra.toLocaleTimeString('es-MX',{hour:'numeric', minute:'2-digit'});
+  if(x.extra > 0) return `<div class="card" style="margin:14px 0 0; border-color:#f59e0b; background:rgba(245,158,11,.08); text-align:center;">
+      <div style="font-size:13px; color:#f59e0b; font-weight:700; letter-spacing:.06em;">⏱ TIEMPO EXTRA DE HOY${x.corriendo ? ' · CORRIENDO' : ''}</div>
+      <div style="font-size:38px; font-weight:800; margin:4px 0;">${hmm(x.extra/60)}</div>
+      <div style="font-size:15px;">${fmt(x.monto)} <span class="muted" style="font-size:12px;">estimado</span></div></div>`;
+  if(!x.termino) return `<p class="muted" style="text-align:center; font-size:14px; margin:14px 0 0;">⏱ Tu tiempo extra empieza a las <b>${h}</b></p>`;
+  return '';
+}
+// ---------- Pago ESTIMADO de la semana (mismo cálculo que la prenómina del taller) ----------
+const NOMINA_PARAM = { 2026: { uma: f=> f < '2026-02-01' ? 113.14 : 117.31, sm: 315.04, subPct: f=> f < '2026-02-01' ? 0.1559 : 0.1502, subTope: 11492.66,
+  isr: [[0.01,0,1.92],[194.47,3.71,6.40],[1650.68,96.95,10.88],[2900.88,232.96,16.00],[3372.12,308.35,17.92],[4037.33,427.56,21.36],
+        [8142.76,1304.45,23.52],[12834.09,2407.86,30.00],[24502.46,5908.35,32.00],[32669.92,8521.94,34.00],[98009.67,30737.49,35.00]] } };
+function tablaVacaciones(a){ if(a<1) return 0; if(a<=5) return [0,12,14,16,18,20][a]; if(a<=10) return 22; if(a<=15) return 24; if(a<=20) return 26; if(a<=25) return 28; return 30; }
+function pagoEstimado(lunes){
+  const d = st.datos, t = d.trabajador, dom = sumarDias(lunes, 6), hoy = d.hoy;
+  const P = NOMINA_PARAM[Number(dom.slice(0,4))] || NOMINA_PARAM[2026];
+  const UMA = P.uma(dom), SM = P.sm, SD = Number(t.sueldo_diario || 0);
+  if(!SD) return null;
+  const hora = SD/8, alMin = SD <= SM + 0.001, r2 = n=> Math.round((n + Number.EPSILON)*100)/100;
+  const sem = calcularSemana(lunes), S = sem.semanal;
+  const asis = d.asistencia.filter(a=> a.fecha>=lunes && a.fecha<=dom);
+  const inc = id=> d.incidencias.find(x=> x.id===id) || {};
+  let diasAlta = 0, noPag = 0, vacs = 0; const diasLS = [];
+  const domTrab = [], festTrab = [];
+  for(let i=0;i<7;i++){ const f = sumarDias(lunes, i);
+    if((t.fecha_ingreso && f < t.fecha_ingreso) || f > hoy) continue;   // conforme a lo trabajado hasta hoy
+    const a = asis.find(x=> x.fecha===f), cq = consultaDe(f);
+    if(f < hoy || (a && i < 6) || i === 6) diasAlta++;
+    if(a && a.tipo==='trabajado'){ if(fechaD(f).getDay()===0 && !horarioDe(f)) domTrab.push(f); else if(festivoDe(f) && !horarioDe(f)) festTrab.push(f); }
+    if(a && a.tipo==='incidencia' && RG.norm(inc(a.incidencia_id).nombre).startsWith('VACACIONES') && !festivoDe(f)) vacs++;
+    if(i === 6 || (f === hoy && !a && !cq)) continue;
+    if(descansoDe(f)){ diasLS.push({ pago:'completo' }); continue; }
+    if(a && a.tipo==='trabajado') diasLS.push(cq && !cq.constancia ? { pago:'horas', horas: horasDia(a) } : { pago:'completo' });
+    else if(a && a.tipo==='incidencia'){ const ii = inc(a.incidencia_id); if(ii.pagable) diasLS.push({ pago:'completo' }); else { diasLS.push({ pago:'cero', falta: RG.cat(ii.nombre)==='falta' }); noPag++; } }
+    else if(cq){ diasLS.push({ pago: cq.constancia ? 'completo' : 'cero' }); if(!cq.constancia) noPag++; }
+    else { diasLS.push({ pago:'cero', falta:true }); noPag++; }
+  }
+  const SU = RG.sueldo(SD, diasLS), pagables = SU.completos;
+  const L = []; const per = (c, det, imp, grav)=> { if(imp > 0) L.push({ c, det, imp: r2(imp), grav }); };
+  per('Sueldo', pagables + (pagables===1 ? ' día' : ' días') + ' × ' + fmt(SD), SD*pagables, SD*pagables);
+  per('Consulta IMSS sin constancia', hmm(SU.horasParciales) + ' h trabajadas', SU.parcial, SU.parcial);
+  per('Séptimo día (domingo)', SU.sextos + '/6 de ' + fmt(SD) + (SU.faltas ? ' (' + SU.faltas + ' falta' + (SU.faltas===1?'':'s') + ')' : ''), SU.septimo, SU.septimo);
+  const dob = S.dobles*hora*2, tri = S.triples*hora*3, dT = domTrab.length*SD*2, fT = festTrab.length*SD*2, baseTE = dob + dT + fT;
+  const exTE = alMin ? baseTE : Math.min(baseTE/2, 5*UMA), gTE = v=> baseTE ? v - exTE*(v/baseTE) : 0;
+  per('Horas extra dobles', hmm(S.dobles) + ' h (' + r2(S.dobles) + ' h) × ' + fmt(hora*2), dob, gTE(dob));
+  per('Horas extra triples', hmm(S.triples) + ' h (' + r2(S.triples) + ' h) × ' + fmt(hora*3), tri, tri);
+  per('Domingo trabajado (pago doble)', domTrab.length + ' día(s)', dT, gTE(dT));
+  per('Festivo trabajado (pago doble adicional)', festTrab.length + ' día(s)', fT, gTE(fT));
+  const pDom = domTrab.length*SD*0.25; per('Prima dominical 25 %', domTrab.length + ' domingo(s)', pDom, Math.max(0, pDom - domTrab.length*UMA));
+  const pVac = vacs*SD*0.25; per('Prima vacacional 25 %', vacs + ' día(s)', pVac, Math.max(0, pVac - 15*UMA));
+  const pr = premiosSemana(lunes), bonosPerdidos = [];
+  pr.bonos.forEach(x=>{ if(x.motivo) bonosPerdidos.push({ n:x.n, mot:x.motivo }); else per(x.n, '', x.m, x.m); });
+  const perc = r2(L.reduce((s,x)=> s + x.imp, 0)), grav = r2(L.reduce((s,x)=> s + x.grav, 0));
+  let isr = 0, sub = 0;
+  if(!alMin && grav > 0){ let fila = P.isr[0]; for(const f of P.isr) if(grav >= f[0]) fila = f; isr = fila[1] + (grav - fila[0])*fila[2]/100;
+    if(grav*30.4/7 <= P.subTope) sub = Math.min(isr, P.subPct(dom)*UMA*7); }
+  let anios = 0; if(t.fecha_ingreso){ const ing = fechaD(t.fecha_ingreso), ref = fechaD(dom); anios = ref.getFullYear() - ing.getFullYear(); if(ref < new Date(ref.getFullYear(), ing.getMonth(), ing.getDate())) anios--; }
+  const factor = 1 + (15 + tablaVacaciones(Math.max(1, anios + 1))*0.25)/365, SBC = Math.min(SD*factor, 25*UMA);
+  const dCot = Math.max(0, diasAlta - noPag), exc = Math.max(0, SBC - 3*UMA);
+  const imss = alMin ? 0 : r2((exc*0.004 + SBC*(0.0025 + 0.00375 + 0.00625 + 0.01125))*dCot);
+  const isrN = r2(Math.max(0, isr - sub));
+  return { L, perc, isr: r2(isr), sub: r2(sub), isrN, imss, neto: r2(perc - isrN - imss), alMin, bonosPerdidos, actual: lunes >= lunesDe(hoy) };
+}
+function tarjetaPagoEstimado(lunes){
+  const n = pagoEstimado(lunes); if(!n) return '';
+  const f = (a, b, est)=> `<div style="display:flex; justify-content:space-between; gap:10px; padding:4px 0; font-size:14px; ${est||''}"><span>${a}</span><span style="white-space:nowrap;">${b}</span></div>`;
+  const chico = t=> `<br><span style="font-size:12px; color:var(--text3);">${t}</span>`;
+  return `<div class="card" style="margin-top:14px;">
+    <div style="font-weight:700; font-size:16px; margin-bottom:2px;">💵 Mi pago estimado de la semana</div>
+    <div style="font-size:12px; color:#f59e0b; margin-bottom:10px;">${n.actual ? 'Semana en curso: se va actualizando con tus checadas. ' : ''}Montos estimados. Lo que se te paga es lo de tu recibo de nómina.</div>
+    ${n.L.map(x=> f(esc(x.c) + (x.det ? chico(esc(x.det)) : ''), fmt(x.imp))).join('') || f('Sin percepciones todavía', fmt(0))}
+    ${n.bonosPerdidos.map(x=> f(esc(x.n) + chico('Se pierde por ' + esc(x.mot)), '<span style="color:var(--danger);">$0.00</span>')).join('')}
+    ${f('<b>Total de percepciones</b>', '<b>' + fmt(n.perc) + '</b>', 'border-top:1px solid var(--line); margin-top:4px; padding-top:8px;')}
+    ${f('ISR' + (n.alMin ? chico('No se retiene con salario mínimo') : (n.sub ? chico('Ya con subsidio para el empleo de ' + fmt(n.sub)) : '')), '− ' + fmt(n.isrN))}
+    ${f('IMSS' + (n.alMin ? chico('Con salario mínimo la paga tu patrón') : ''), '− ' + fmt(n.imss))}
+    ${f('<b>Neto estimado</b>', '<b style="color:var(--success); font-size:17px;">' + fmt(n.neto) + '</b>', 'border-top:1px solid var(--line); margin-top:4px; padding-top:8px;')}
+    <p style="font-size:12px; color:var(--text3); margin:8px 0 0;">Este cálculo es aproximado. Los montos efectivamente pagados, con tus retenciones exactas de ISR e IMSS, son los de tu recibo de nómina timbrado (abajo).</p>
+  </div>`;
+}
+// ---------- Recibos (mismo cálculo que el cierre semanal) ----------
+function calcularSemana(lunes){
+  const d = st.datos, dom = sumarDias(lunes, 6), t = d.trabajador;
+  const asis = d.asistencia.filter(a=> a.fecha>=lunes && a.fecha<=dom);
+  const movs = d.movimientos.filter(m=> m.fecha>=lunes && m.fecha<=dom);
+  const inc = id=> d.incidencias.find(x=>x.id===id);
+  const trab = asis.filter(a=>a.tipo==='trabajado');
+  const diasTrabajados = trab.length;
+  let horasExtra = trab.reduce((s,a)=> s + Number(a.horas_extra||0), 0);
+  const sueldo = Number(t.sueldo_diario||0);
+  let pagoHorasExtra = horasExtra * (sueldo/8) * 2;
+  let semanal = null;
+  {   // siempre por semana (se empieza con datos nuevos)
+    // Horas extra POR DÍA: lo que pase de la jornada de ese día (L-V 8 h, sábado según el año). Se suman en la semana.
+    let jEf = 0, minExtra = 0; const diasEx = [];
+    for(let i=0;i<6;i++){ const f = sumarDias(lunes, i), jd = jornadaDia(f); const a = asis.find(x=> x.fecha===f);
+      if(jd == null) continue;
+      if(a && a.tipo==='incidencia' && !esFaltaNombre(nombreIncidencia(a.incidencia_id))) continue;   // vacaciones, permisos: no cuentan
+      jEf += jd;
+      if(a && a.tipo==='trabajado'){ const me = Math.max(0, Math.round(horasDia(a)*60) - jd*60); minExtra += me; diasEx.push({ fecha:f, min:me }); } }
+    const rx = RG.repartirExtras(diasEx, RG.anioSemana(lunes));
+    const trabajadas = Math.round(asis.reduce((s,a)=> s + horasDia(a), 0) * 100) / 100;
+    horasExtra = minExtra / 60;   // minutos exactos
+    const dobles = rx.dobles / 60, triples = rx.triples / 60;
+    pagoHorasExtra = dobles*(sueldo/8)*2 + triples*(sueldo/8)*3;
+    semanal = { jornada: Math.round(jEf*10)/10, trabajadas, dobles, triples, faltan: Math.max(0, Math.round((jEf - trabajadas)*2)/2) };
+  }
+  let pagadas = 0, noPagadas = 0; const conteo = {};
+  asis.filter(a=>a.tipo==='incidencia').forEach(a=>{ const i = inc(a.incidencia_id); if(i && i.pagable) pagadas++; else noPagadas++; const n = i?i.nombre:'Incidencia'; conteo[n] = (conteo[n]||0)+1; });
+  const hayFalta = asis.some(a=> a.tipo==='incidencia' && !(inc(a.incidencia_id)||{}).pagable);
+  let bonos = 0, descuentos = 0, cancelados = 0; const detalle = [];
+  movs.forEach(m=>{
+    const c = d.conceptos.find(x=>x.id===m.concepto_id); const monto = Number(m.monto||0);
+    if(c && c.tipo==='bono'){ if(c.cancela_con_falta && hayFalta){ cancelados += monto; detalle.push({ n:c.nombre+' (cancelado por falta)', m:0 }); } else { bonos += monto; detalle.push({ n:c.nombre, m:monto }); } }
+    if(c && c.tipo==='descuento'){ descuentos += monto; detalle.push({ n:c.nombre, m:-monto }); }
+  });
+  const sueldoBase = (diasTrabajados + pagadas) * sueldo;
+  return { lunes, dom, diasTrabajados, diasIncidencia: pagadas+noPagadas, pagadas, horasExtra, pagoHorasExtra, bonos, descuentos, cancelados, sueldoBase, sueldo,
+           total: sueldoBase + pagoHorasExtra + bonos - descuentos, detalle, conteo, hayRegistros: asis.length + movs.length > 0, semanal };
+}
+function vistaRecibos(){
+  const d = st.datos; if(!d) return '<p class="muted">Cargando…</p>';
+  if(st.recibos === undefined){ st.recibos = null; cargarRecibos(); }
+  const lista = st.recibos || [];
+  return `
+    <h1>Recibos</h1>
+    <p class="muted" style="font-size:13px; margin:6px 0 14px;">Tus recibos de nómina oficiales (timbrados ante el SAT), con tus retenciones de ISR e IMSS.</p>
+    ${tarjetaPagoEstimado(lunesDe(d.hoy))}
+    ${st.recibos === null ? '<p class="muted">Cargando…</p>' : ''}
+    ${st.recibos && !lista.length ? `<div class="card estado-grande"><div class="circ">${ico('recibo')}</div><div class="t" style="font-size:18px;">Todavía no hay recibos</div><p class="muted" style="margin:6px 0 0;">Aparecerán aquí cuando tu patrón los timbre.</p></div>` : ''}
+    ${lista.map(r=> tarjetaReciboOficial(r)).join('')}`;
+}
+// ---------- Recibos timbrados (los sube el patrón desde Aspel) ----------
+async function cargarRecibos(){
+  try{ const r = await rpc('gr_app_mis_recibos', { p_token: lsGet(LS_TOKEN) }); st.recibos = r.ok ? r.recibos : []; }
+  catch(e){ st.recibos = st.recibos || []; }
+  if(st.vista==='recibos') render();
+}
+function reciboDeSemana(lunes){
+  const dom = sumarDias(lunes, 6);
+  return (st.recibos||[]).find(r=> { const f = r.periodo_fin || r.fecha_pago; return f && f >= lunes && f <= dom; }) || null;
+}
+function tarjetaReciboOficial(r){
+  const det = r.detalle || {}; const ded = det.deducciones || [], per = det.percepciones || [], otros = det.otros_pagos || [];
+  const fila = (n, m, cls)=> `<div class="tot" style="font-size:14px;${cls||''}"><span>${esc(n)}</span><span>${m}</span></div>`;
+  const otrasDed = ded.filter(x=> x.tipo!=='001' && x.tipo!=='002');
+  return `<div class="card" style="margin-bottom:12px;">
+    <div class="recibo-cab"><div class="circ ${r.cancelado ? 'rojo' : ''}">${ico(r.cancelado ? 'x' : 'recibo')}</div>
+      <div><div style="font-weight:800; font-size:16px;">${r.cancelado ? 'Recibo cancelado' : 'Recibo de nómina timbrado'}</div>
+      <div class="muted" style="font-size:12px;">${r.periodo_inicio ? diaCorto(r.periodo_inicio) + ' – ' + diaCorto(r.periodo_fin) : ''}</div></div></div>
+    ${per.map(x=> fila(x.concepto, fmt(Number(x.gravado||0)+Number(x.exento||0)))).join('')}
+    ${otros.map(x=> fila(x.concepto, '+'+fmt(x.importe))).join('')}
+    <div class="tot" style="font-size:14px; border-top:1px solid #334155; padding-top:6px;"><span>Total percepciones</span><span>${fmt(Number(r.percepciones)+Number(r.otros_pagos))}</span></div>
+    ${fila('ISR retenido', '-'+fmt(r.isr), ' color:#f87171;')}
+    ${fila('IMSS (tu cuota)', '-'+fmt(r.imss), ' color:#f87171;')}
+    ${otrasDed.map(x=> fila(x.concepto, '-'+fmt(x.importe), ' color:#f87171;')).join('')}
+    <div class="tot final"><span>Neto a recibir</span><span>${fmt(r.neto)}</span></div>
+    <div class="muted" style="font-size:11px; margin-top:6px; word-break:break-all;">Folio fiscal: ${esc(r.uuid)}</div>
+    <div style="display:flex; gap:8px; margin-top:10px;">
+      ${r.tiene_pdf ? `<button class="btn-arch" onclick="abrirArchivoRecibo('${r.id}','pdf')">${ico('pdf')} Ver PDF</button>` : ''}
+      <button class="btn-arch" onclick="abrirArchivoRecibo('${r.id}','xml')">${ico('bajar')} XML</button>
+    </div>
+  </div>`;
+}
+async function abrirArchivoRecibo(id, tipo){
+  let r; try{ r = await rpc('gr_app_recibo_archivo', { p_token: lsGet(LS_TOKEN), p_id: id, p_tipo: tipo }); }catch(e){ if(e.message!=='sesion') alertaBreve('Sin conexión. Intenta de nuevo.'); return; }
+  if(!r.ok){ alertaBreve(r.error || 'No disponible.'); return; }
+  let blob;
+  if(tipo==='pdf'){ const b = atob(r.contenido); const a = new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i] = b.charCodeAt(i); blob = new Blob([a], { type:'application/pdf' }); }
+  else blob = new Blob([r.contenido], { type:'application/xml' });
+  const url = URL.createObjectURL(blob); const a = document.createElement('a');
+  a.href = url; a.download = 'recibo-' + r.uuid + '.' + tipo; if(tipo==='pdf') a.target = '_blank';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(url), 60000);
+}
+function moverRecibo(n){ st.semanaRecibo = sumarDias(st.semanaRecibo, 7*n); render(); }
+
+// ---------- Cuenta ----------
+const FRASES = [
+  'El trabajo bien hecho se nota en cada detalle.',
+  'Llegar a tiempo es la primera forma de cumplir.',
+  'Un buen equipo se construye todos los días.',
+  'La constancia vale más que la prisa.',
+  'Cada parabrisas bien instalado es una recomendación.',
+  'Cuidar a la gente es cuidar el negocio.',
+  'El orden de hoy es la tranquilidad de mañana.'
+];
+function fraseDelDia(){ const d = new Date(); const n = Math.floor((d - new Date(d.getFullYear(),0,0)) / 864e5); return FRASES[n % FRASES.length]; }
+function fotoTrab(tam){
+  const t = (st.datos && st.datos.trabajador) || { nombre: lsGet(LS_NOMBRE) || '' };
+  const ini = esc(String(t.nombre||'?').split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase());
+  const est = `width:${tam}px; height:${tam}px; font-size:${Math.round(tam*0.36)}px; flex:none;`;
+  return t.foto ? `<div class="avatar" style="${est} background:url('${t.foto}') center/cover; border:2px solid rgba(74,143,224,.7);"></div>` : `<div class="avatar" style="${est}">${ini}</div>`;
+}
+function vistaCuenta(){
+  const t = st.datos ? st.datos.trabajador : { nombre: lsGet(LS_NOMBRE) };
+  return `
+    <h1>Mi cuenta</h1>
+    <div class="perfil" style="flex-direction:column; text-align:center; gap:10px;">${fotoTrab(130)}
+      <div><div style="font-size:20px; font-weight:800;">${esc(t.nombre)}</div><div class="muted" style="font-size:13px;">GRIMAR Autocristales</div></div></div>
+    <div class="card" style="margin-top:12px;">
+      ${t.usuario ? `<div class="fila"><span class="muted">Usuario</span><strong>${esc(t.usuario)}</strong></div>` : ''}
+      ${t.fecha_ingreso ? `<div class="fila"><span class="muted">Ingreso</span><strong>${diaCorto(t.fecha_ingreso)}</strong></div>` : ''}
+    </div>
+    <h2>${ico('candado','')} Cambiar contraseña</h2>
+    <form class="card" onsubmit="event.preventDefault(); cambiarPass();">
+      <label>Contraseña actual</label><input id="pa" type="password" autocomplete="current-password">
+      <label>Contraseña nueva (mínimo 6)</label><input id="pn" type="password" autocomplete="new-password">
+      <button class="btn" style="margin-top:14px;" type="submit">Cambiar</button>
+      ${st.error ? `<p class="error">${esc(st.error)}</p>` : ''}
+    </form>
+    <button class="btn-ghost btn-salir" style="margin-top:22px;" onclick="salir()">${ico('salir')} Cerrar sesión</button>
+    <p class="muted" style="font-size:11px; text-align:center; margin-top:24px;">Versión ${VERSION}</p>`;
+}
+async function cambiarPass(){
+  const a = document.getElementById('pa').value, n = document.getElementById('pn').value;
+  try{
+    const r = await rpc('gr_app_cambiar_password', { p_token: lsGet(LS_TOKEN), p_actual:a, p_nueva:n });
+    st.error = r.ok ? '' : r.error;
+    if(r.ok){ render(); alertaBreve('Contraseña cambiada ✓'); return; }
+  }catch(e){ if(e.message==='sesion') return; st.error = 'Sin conexión.'; }
+  render();
+}
+function alertaBreve(t){
+  const el = document.createElement('div');
+  el.textContent = t; el.style.cssText = 'position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:#30d158;color:#000;padding:12px 18px;border-radius:12px;font-weight:700;z-index:70;';
+  document.body.appendChild(el); setTimeout(()=> el.remove(), 2200);
+}
+
+// ---------- Inicio ----------
+if(lsGet(LS_TOKEN)){ render(); cargar(); } else pantallaLogin();
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && lsGet(LS_TOKEN)) cargar(); });
+if('serviceWorker' in navigator) window.addEventListener('load', ()=> navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
