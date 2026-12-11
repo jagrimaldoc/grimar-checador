@@ -50,11 +50,12 @@ function prenominaTrabajador(t, lunesISO){
   for(let i=0;i<7;i++){ const f = sumarDiasISO(lunesISO,i); const c = consultaDia(t.id, f); if(c) consultas.push({ fecha:f, constancia:c.constancia });
     if(entradaAnticipada(t.id, f)) anticipadas.push(f); }
   const comidaSin = trab.filter(comidaSinRegistrar).map(a=> a.fecha);
+  const excesoComida = trab.filter(a=> excesoComidaDia(a) > 0).map(a=> ({ fecha:a.fecha, min: excesoComidaDia(a) }));
   const retardos = trab.filter(a=> esRetardo(a)).map(a=> ({ fecha:a.fecha, min:esRetardo(a), hora:a.horaEntrada }));
   const sinSalida = trab.filter(a=> a.horaEntrada && !a.horaSalida).map(a=> a.fecha);
   const extrasDias = trab.filter(a=> extraDia(a) > 0).map(a=> ({ fecha:a.fecha, h:extraDia(a) }));
   return { t, lunesISO, domISO, extrasDias, diasTrabajados: trab.length, incid, vacaciones, horas, domingos, festTrab, festSemana, bonos, deducciones, sinRegistro, sinSalida, hayFalta,
-           consultas, anticipadas, comidaSin, retardos };
+           consultas, anticipadas, comidaSin, retardos, excesoComida };
 }
 
 function anilloHoras(h, j){
@@ -106,6 +107,7 @@ function renderPrenomina(){
     if(p.sinSalida.length) avisos.push('Sin checada de salida: ' + p.sinSalida.map(diaSemanaTxt).join(', '));
     if(p.horas.faltan > 0) avisos.push('Faltaron ' + hmm(p.horas.faltan) + ' h para la jornada (solo aviso)');
     if(p.comidaSin.length) avisos.push('Comida sin registrar (se restó 1 h): ' + p.comidaSin.map(diaSemanaTxt).join(', '));
+    if(p.excesoComida.length) avisos.push('Exceso de comida (para revisión): ' + p.excesoComida.map(x=> diaSemanaTxt(x.fecha) + ' +' + x.min + ' min').join(', '));
     if(p.horas.largos && p.horas.largos.length) avisos.push('Más de 12 h en un día (límite legal, art. 68 LFT): ' + p.horas.largos.map(diaSemanaTxt).join(', '));
     if(p.horas.excedeTriples) avisos.push('Más de 4 h triples en la semana: rebasa el límite legal de tiempo extra (art. 68 LFT)');
     return `<div class="card" style="margin-bottom:14px;">
@@ -127,7 +129,7 @@ function renderPrenomina(){
       ${fila('Horas trabajadas', hmm(p.horas.trabajadas) + ' de ' + p.horas.jornadaEfectiva + ' h')}
       ${p.horas.dobles ? fila('Horas extra dobles', hmm(p.horas.dobles) + ' h (' + (Math.round(p.horas.dobles*100)/100) + ' h en decimal)') : ''}
       ${p.horas.triples ? fila('Horas extra triples', hmm(p.horas.triples) + ' h (' + (Math.round(p.horas.triples*100)/100) + ' h en decimal)') : ''}
-      ${p.horas.porDia && p.horas.porDia.length ? `<div style="font-size:12px; color:var(--text2); margin:-2px 0 4px;">Extra por día: ${p.horas.porDia.map(x=> diaSemanaTxt(x.fecha) + ' ' + x.min + ' min' + (x.triples ? ' (' + x.dobles + ' dobles + ' + x.triples + ' triples)' : '')).join(' · ')}<br>Dobles: hasta 4 h por día, en máximo 4 días y ${x_tope(p)} h a la semana; lo demás, triples.</div>` : ''}
+      ${p.horas.porDia && p.horas.porDia.length ? `<div style="font-size:12px; color:var(--text2); margin:-2px 0 4px;">Extra por día: ${p.horas.porDia.map(x=> diaSemanaTxt(x.fecha) + ' ' + x.min + ' min' + (x.triples ? ' (' + x.dobles + ' dobles + ' + x.triples + ' triples)' : '')).join(' · ')}<br>Extra = cada minuto después de la salida programada. Dobles: hasta 4 h por día, en máximo 4 días y ${x_tope(p)} h a la semana; lo demás, triples.</div>` : ''}
       ${p.domingos.length ? fila('Domingo trabajado (prima dominical 25%)', p.domingos.length) : ''}
       ${p.festTrab.map(f=> fila('Festivo trabajado: ' + escHtml(f.nombre) + ' (pago triple)', fmtDateShort(f.fecha))).join('')}
       ${p.festSemana.filter(f=> !p.festTrab.some(x=>x.fecha===f.fecha)).map(f=> fila('Descanso obligatorio: ' + escHtml(f.nombre), fmtDateShort(f.fecha), 'var(--text2)')).join('')}
@@ -179,6 +181,7 @@ function descargarPrenominaPDF(lunesISO){
     if(p.horas.triples) l('Tiempo extra TRIPLE: ' + Math.round(p.horas.triples*60) + ' min = ' + hmm(p.horas.triples) + ' h (' + (Math.round(p.horas.triples*100)/100) + ' h en decimal)', 11, true);
     if(p.horas.porDia && p.horas.porDia.length) l('Extra por día: ' + p.horas.porDia.map(x=> diaSemanaTxt(x.fecha) + ' ' + x.min + ' min' + (x.triples ? ' (' + x.dobles + ' dobles + ' + x.triples + ' triples)' : '')).join(', '), 9);
     if(p.comidaSin.length) l('Atención: comida sin registrar (se restó 1 h): ' + p.comidaSin.map(fmtDateShort).join(', '), 10, false, [0.85,0.45,0.05]);
+    if(p.excesoComida.length) l('Exceso de comida (para revisión): ' + p.excesoComida.map(x=> fmtDateShort(x.fecha) + ' +' + x.min + ' min').join(', '), 10, false, [0.85,0.45,0.05]);
     if(p.horas.largos && p.horas.largos.length) l('Atención: más de 12 h en el día (art. 68 LFT): ' + p.horas.largos.map(fmtDateShort).join(', '), 10, false, [0.8,0.15,0.2]);
     if(p.domingos.length) l('Domingos trabajados (prima dominical 25%): ' + p.domingos.map(fmtDateShort).join(', '), 11, true);
     p.festTrab.forEach(f=> l('Festivo trabajado (pago triple): ' + f.nombre + ' ' + fmtDateShort(f.fecha), 11, true));

@@ -556,8 +556,9 @@ function extraEnVivo(t){
   const l = (state.chkRecientes||[]).filter(c=> c.trabajador_id===t.id && !c.anulada && toISODate(new Date(c.momento))===hoy).sort((a,b)=> a.momento.localeCompare(b.momento));
   const ent = l.find(c=> c.tipo==='entrada'); if(!ent) return null;
   const sal = [...l].reverse().find(c=> c.tipo==='salida' && c.momento > ent.momento);
-  const hE = entradaAnticipada(t.id, hoy) ? null : horaEntradaDia(hoy), ahora = new Date();
-  const ini = Math.max(new Date(ent.momento).getTime(), hE ? new Date(hoy + 'T' + hE + ':00').getTime() : 0);
+  const ahora = new Date(), anticip = entradaAnticipada(t.id, hoy), hEd = horaEntradaDia(hoy) || '09:00';
+  const hEms = new Date(hoy + 'T' + hEd + ':00').getTime(), entMs = new Date(ent.momento).getTime();
+  const ini = anticip ? entMs : Math.max(entMs, hEms);
   const fin = sal ? new Date(sal.momento).getTime() : ahora.getTime();
   let comida = 0, marco = false, desde = null, comiendo = false;
   l.forEach(c=>{ const m = new Date(c.momento).getTime(); if(m <= ini || m > fin) return;
@@ -565,12 +566,15 @@ function extraEnVivo(t){
     else if((c.tipo==='regreso_comida' || c.tipo==='entrada') && desde){ comida += m - desde; desde = null; } });
   if(desde && !sal){ comida += fin - desde; comiendo = true; }
   let span = (fin - ini) / 60000; if(span <= 0) span = 0;
-  // Comida: la registrada; si no se ha registrado, de lunes a viernes se cuenta 1 h (el sábado es de corrido)
-  const sab = new Date(hoy+'T00:00:00').getDay()===6, cMin = sab ? 0 : (Number(cfgVal('comida_min','60')) || 60);
-  let comidaMin = comida / 60000; if(!marco && span > 360) comidaMin = cMin;
-  const trab = span - comidaMin, extra = Math.floor(trab - jd*60);
-  // A qué hora empieza el tiempo extra (si no ha empezado)
-  const iniciaExtra = new Date(ini + (jd*60 + comidaMin + (!marco && span <= 360 ? cMin : 0)) * 60000);
+  const sab = new Date(hoy+'T00:00:00').getDay()===6;
+  const comidaMin = sab ? comida/60000 : Math.max(60, comida/60000);
+  const trab = span - comidaMin;
+  // Tiempo extra: solo contra la hora de salida programada; se paga cada minuto después de la salida programada (RG.extraDia)
+  let progMs = hEms + (jd*60 + (sab ? 0 : 60)) * 60000;
+  if(anticip && entMs < hEms) progMs -= (hEms - entMs);
+  const tol = Number(cfgVal('tolerancia_salida_min', String(RG.TOL_SALIDA))), pasado = Math.floor((fin - progMs) / 60000);
+  const extra = (!comiendo && pasado > tol) ? pasado - tol : 0;
+  const iniciaExtra = new Date(progMs);
   // Costo: dobles hasta 4 h por día, en máximo 4 días y hasta el tope de la semana; después triples
   const lunes = lunesDeISO(hoy), previos = [];
   for(let i=0;i<6;i++){ const f = sumarDiasISO(lunes, i); if(f >= hoy) break;
@@ -582,7 +586,7 @@ function extraEnVivo(t){
   const sig = RG.repartirExtras(previos.concat([{ fecha:hoy, min:ex + 1 }]), anio);
   const costoHora = hora * (sig.triples > con.triples ? 3 : 2);
   const total = trab / 60;
-  return { extra: ex, enExtra: extra > 0 && !sal && !comiendo, termino: !!sal, comiendo, iniciaExtra, costo, costoHora, triplesAhora: costoHora > hora*2.5, cercaDe12: total >= 11.5 };
+  return { extra: ex, enExtra: extra > 0 && !sal && !comiendo, enTolerancia: !sal && !comiendo && pasado > 0 && pasado <= tol, termino: !!sal, comiendo, iniciaExtra, costo, costoHora, triplesAhora: costoHora > hora*2.5, cercaDe12: total >= 11.5 };
 }
 function lunesDeISO(f){ const d = new Date(f + 'T00:00:00'), w = d.getDay(); d.setDate(d.getDate() + (w===0 ? -6 : 1-w)); return toISODate(d); }
 function textoExtraFila(t){
@@ -593,16 +597,19 @@ function textoExtraFila(t){
 }
 function htmlExtraVivo(){
   const hoy = toISODate(new Date());
-  const enExtra = state.data.trabajadores.filter(t=> activoEnFecha(t, hoy)).map(t=> ({ t, x: extraEnVivo(t) })).filter(o=> o.x && o.x.enExtra);
-  if(!enExtra.length) return '';
+  const todos = state.data.trabajadores.filter(t=> activoEnFecha(t, hoy)).map(t=> ({ t, x: extraEnVivo(t) }));
+  const enExtra = todos.filter(o=> o.x && o.x.enExtra), enTol = todos.filter(o=> o.x && o.x.enTolerancia);
+  const tolTxt = enTol.length ? `<div class="card gp-card" style="padding:10px 14px; font-size:13.5px; color:var(--text2);">⏱ ${enTol.map(o=> '<b>' + escHtml(o.t.nombre) + '</b>').join(', ')} ya pasó de su hora de salida (${o_hora(enTol[0].x.iniciaExtra)}). El tiempo extra se paga a partir de las ${o_hora(new Date(enTol[0].x.iniciaExtra.getTime() + Number(cfgVal('tolerancia_salida_min', String(RG.TOL_SALIDA)))*60000))}.</div>` : '';
+  if(!enExtra.length) return tolTxt;
   const total = enExtra.reduce((s,o)=> s + o.x.costo, 0), porHora = enExtra.reduce((s,o)=> s + o.x.costoHora, 0);
   return `<div class="card gp-card" style="border-color:#f59e0b; background:rgba(245,158,11,.08);">
     <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;"><span style="font-size:22px;">⏱</span><b style="font-size:16px; color:#f59e0b;">Tiempo extra en curso</b></div>
     ${enExtra.map(o=> `<div style="display:flex; justify-content:space-between; font-size:14px; padding:3px 0;"><span>${escHtml(o.t.nombre)}${o.x.triplesAhora ? ' <b style="color:#f87171;">· ya en triples</b>' : ''}${o.x.cercaDe12 ? ' <b style="color:#f87171;">· cerca de 12 h</b>' : ''}</span><span><b>${hmm(o.x.extra/60)}</b> · ${fmt(o.x.costo)}</span></div>`).join('')}
     <div style="border-top:1px solid rgba(245,158,11,.35); margin-top:6px; padding-top:6px; display:flex; justify-content:space-between; font-size:14px;"><span>Llevan</span><b>${fmt(total)}</b></div>
     <div style="font-size:13px; color:var(--text2); margin-top:4px;">Seguir trabajando le cuesta <b style="color:#f59e0b;">${fmt(porHora)} por hora</b> (${fmt(porHora/60)} por minuto).</div>
-  </div>`;
+  </div>` + tolTxt;
 }
+function o_hora(d){ return d.toLocaleTimeString('es-MX', { hour:'numeric', minute:'2-digit' }); }
 setInterval(()=>{ try{
   const box = document.getElementById('gp-extra-vivo'); if(!box) return;
   box.innerHTML = htmlExtraVivo();

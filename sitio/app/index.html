@@ -193,7 +193,7 @@ h1{font-size:28px; font-weight:800;}
 <script>
 const SUPABASE_URL = 'https://vkrawaxcongukhtgnlfb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_azCRjZSFdGESUIdxMUKcpw_qcZUtqlI';
-const VERSION = 'a34';
+const VERSION = 'a35';
 const LS_TOKEN = 'grimar_app_token', LS_NOMBRE = 'grimar_app_nombre';
 const DIAS_CARGA = 84;   // 12 semanas
 
@@ -583,6 +583,7 @@ function vistaDias(){
     const retR = mtR ? `<div class="dl-ret">⏰ Retardo: llegaste ${mtR} min tarde (entrada ${h12(hER)})</div>` : '';
     const cq = consultaDe(f);
     const marcas = (anticipada(f) ? `<div style="font-size:12.5px; color:#60a5fa; font-weight:700; margin-top:3px;">🕗 Entrada anticipada autorizada: tu tiempo cuenta desde tu checada</div>` : '')
+      + (a && RG.excesoComida(a.comida_min, a.comida_marcada===true, fechaD(f).getDay()===6, f) ? `<div style="font-size:12.5px; color:#f59e0b; font-weight:700; margin-top:3px;">🍽 Comida de ${a.comida_min} min (${RG.excesoComida(a.comida_min, true, false)} min de más)</div>` : '')
       + (cq && a ? `<div style="font-size:12.5px; color:#c084fc; font-weight:700; margin-top:3px;">🏥 Consulta IMSS ${cq.constancia ? 'con constancia: día pagado completo' : 'sin constancia: se pagan solo las horas trabajadas. Entrega tu constancia a más tardar el siguiente día hábil.'}</div>` : '');
     return `<div class="dl-dia"><div class="dl-cab"><div class="dl-fecha ${f===hoy ? 'hoy' : ''}">${fCorta(f)}</div>${res}</div>${retR}${marcas}${lineas}</div>`;
   }).join('');
@@ -617,7 +618,7 @@ function vistaDias(){
       <summary>Reglas y horarios <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></summary>
       <p>Tu horario: lunes a viernes de 9:00 a 6:00 con 1 hora de comida (8 horas de trabajo) y sábado ${(()=>{ const h = jornadaDia(sumarDias(lunes,5)); return h ? h + ' horas de corrido desde las 9:00 (incluye media hora de descanso pagada)' : 'no se trabaja'; })()}. La comida no cuenta como tiempo trabajado. Si llegas antes de tu hora, el tiempo cuenta desde tu hora de entrada, salvo que tu patrón te haya pedido llegar antes.</p>
       <p>Retardo: llegar más de ${Number(d.tolerancia_min || 15)} minutos después de tu hora. Con el segundo retardo de la semana pierdes el bono de puntualidad.</p>
-      <p>Tiempo extra: cada día, los minutos que trabajes después de tu jornada de ese día. Se pagan dobles hasta 4 horas por día, en máximo 4 días y hasta ${Math.round(RG.topeDoblesMin(RG.anioSemana(lunes))/60)} horas a la semana; lo demás se paga triple.</p>
+      <p>Tiempo extra: cada día, lo que pase de tu hora de salida (6:00 p.m. entre semana; el sábado, su hora de salida). Cada minuto después de tu hora de salida (incluido el regreso al taller) es tiempo extra, en minutos exactos (por ejemplo, si tu salida es a las 6:00 y checas a las 6:25, son 25 minutos). La comida es de 1 hora fija; si regresas antes no suma tiempo.</p><p>Se pagan dobles hasta 4 horas por día, en máximo 4 días y hasta ${Math.round(RG.topeDoblesMin(RG.anioSemana(lunes))/60)} horas a la semana; lo demás se paga triple.</p>
       <p>Domingo: se paga completo si trabajas toda la semana; por cada falta injustificada se descuenta 1/6.</p>
       <p>E = entrada, C = salió a comer, R = regresó, S = salida. <svg class="md-edit" viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg> = registrada por tu patrón; tachada = anulada. Abajo de cada día ves el motivo. Si ves algo mal, avísale.</p>
     </details>`;
@@ -754,6 +755,27 @@ const RG = {
     return { completos, parcial, horasParciales, faltas, transcurridos: dias.length, sextos,
              sueldoDias: SD * completos + parcial, septimo: SD * sextos / 6 };
   },
+  // Tiempo extra del día (desde el 10-dic-2026): SOLO contra la hora de salida programada (minutos del día).
+  //  salida programada = hora de entrada del día + jornada (+ 60 min de comida de lunes a viernes);
+  //  con entrada anticipada autorizada se recorre lo mismo que se adelantó la entrada.
+  //  Se paga cada minuto después de la salida programada (sale 18:25 → 25 min). La comida cuenta siempre 60 min.
+  // Fecha desde la que aplica la regla de salida programada; los días anteriores conservan la regla anterior.
+  SALIDA_DESDE: '2026-12-11',
+  TOL_SALIDA: 0,    // sin tolerancia: el regreso al taller es jornada (art. 58 LFT); se paga desde el primer minuto
+  usaReglaSalida(f){ return !f || f >= RG.SALIDA_DESDE; },
+  salidaProgramada(o){
+    let p = o.horaEntrada + Math.round(o.jornada * 60) + (o.sabado ? 0 : 60);
+    if(o.anticipada && o.entrada != null && o.entrada < o.horaEntrada) p -= (o.horaEntrada - o.entrada);
+    return p;
+  },
+  extraDia(o){
+    if(o.salida == null || o.horaEntrada == null || !o.jornada) return 0;
+    const ex = o.salida - RG.salidaProgramada(o), tol = o.tolerancia == null ? RG.TOL_SALIDA : Number(o.tolerancia);
+    return ex > tol ? ex - tol : 0;   // se paga lo que pase de la salida + tolerancia
+  },
+  // Comida de lunes a viernes: 60 min fijos. Si regresa antes no suma; si tarda más, el exceso es para revisión.
+  comidaEfectiva(real, marcada, sabado, f){ const r = Number(real || 0); return (marcada && !sabado && RG.usaReglaSalida(f)) ? Math.max(60, r) : r; },
+  excesoComida(real, marcada, sabado, f){ const r = Number(real || 0); return (marcada && !sabado && r > 60 && RG.usaReglaSalida(f)) ? r - 60 : 0; },
   // Vacaciones por años cumplidos (art. 76 LFT)
   diasVacaciones(a){ if(a < 1) return 0; if(a <= 5) return [0,12,14,16,18,20][a]; if(a <= 10) return 22; if(a <= 15) return 24; if(a <= 20) return 26; if(a <= 25) return 28; return 30; }
 };
@@ -782,8 +804,16 @@ function horasDia(a){
   const span = minHHMM(a.hora_salida) - ini; if(span <= 0) return 0;
   // comida registrada: lo real; si no se registró, lunes a viernes se resta 1 h; el sábado es de corrido
   const sab = a.fecha && fechaD(a.fecha).getDay()===6;
-  const comida = a.comida_min!=null ? Number(a.comida_min) : (!sab && span > 360 ? Number((st.datos && st.datos.comida_min) || 60) : 0);
+  const comida = a.comida_min!=null ? RG.comidaEfectiva(a.comida_min, a.comida_marcada===true, sab, a.fecha) : (!sab && span > 360 ? Number((st.datos && st.datos.comida_min) || 60) : 0);
   return Math.round((span - comida) / 60 * 100) / 100;
+}
+// Tiempo extra de un día: solo contra tu hora de salida programada (RG.extraDia)
+function minExtraDe(a){
+  if(!a || a.tipo!=='trabajado' || !a.hora_salida) return 0;
+  const j = jornadaDia(a.fecha); if(j == null) return 0;
+  if(!RG.usaReglaSalida(a.fecha)) return Math.max(0, Math.round(horasDia(a)*60) - j*60);   // regla anterior (antes del 11-dic-2026)
+  return RG.extraDia({ entrada: minHHMM(a.hora_entrada), salida: minHHMM(a.hora_salida), horaEntrada: minHHMM(horaEntradaDe(a.fecha) || '09:00'),
+    jornada: j, sabado: fechaD(a.fecha).getDay()===6, anticipada: anticipada(a.fecha), tolerancia: RG.TOL_SALIDA });
 }
 // Horas de la jornada de cada día: L-V 8 h; sábado según el año; domingos y festivos son descanso (null)
 function jornadaDia(f){
@@ -839,22 +869,25 @@ function extraHoy(){
   const l = (d.checadas||[]).filter(c=> !c.anulada && iso(new Date(c.momento))===hoy).sort((a,b)=> a.momento.localeCompare(b.momento));
   const ent = l.find(c=> c.tipo==='entrada'); if(!ent) return null;
   const sal = [...l].reverse().find(c=> c.tipo==='salida' && c.momento > ent.momento);
-  const hE = anticipada(hoy) ? null : horaEntradaDe(hoy);
-  const ini = Math.max(new Date(ent.momento).getTime(), hE ? new Date(hoy + 'T' + hE + ':00').getTime() : 0);
+  const antic = anticipada(hoy), hEd = horaEntradaDe(hoy) || '09:00';
+  const hEms = new Date(hoy + 'T' + hEd + ':00').getTime(), entMs = new Date(ent.momento).getTime();
+  const ini = antic ? entMs : Math.max(entMs, hEms);
   const fin = sal ? new Date(sal.momento).getTime() : Date.now();
-  let comida = 0, marco = false, desde = null, comiendo = false;
+  let comida = 0, desde = null, comiendo = false;
   l.forEach(c=>{ const m = new Date(c.momento).getTime(); if(m <= ini || m > fin) return;
-    if(c.tipo==='salida_comida'){ desde = m; marco = true; }
+    if(c.tipo==='salida_comida'){ desde = m; }
     else if((c.tipo==='regreso_comida' || c.tipo==='entrada') && desde){ comida += m - desde; desde = null; } });
   if(desde && !sal){ comida += fin - desde; comiendo = true; }
-  const cMin = fechaD(hoy).getDay()===6 ? 0 : (Number(d.comida_min || 60) || 60);
-  const span = Math.max(0, (fin - ini) / 60000);
-  let comidaMin = comida / 60000; if(!marco && span > 360) comidaMin = cMin;
-  const extra = Math.floor(span - comidaMin - jd*60);
-  const iniciaExtra = new Date(ini + (jd*60 + comidaMin + (!marco && span <= 360 ? cMin : 0)) * 60000);
+  // Tiempo extra: solo lo que pase de tu hora de salida; si sales más de 15 min después, cuenta completo
+  const sab = fechaD(hoy).getDay()===6;
+  let progMs = hEms + (jd*60 + (sab ? 0 : 60)) * 60000;
+  if(antic && entMs < hEms) progMs -= (hEms - entMs);
+  const pasado = Math.floor((fin - progMs) / 60000);
+  const extra = (!comiendo && pasado > RG.TOL_SALIDA) ? pasado - RG.TOL_SALIDA : 0;
+  const iniciaExtra = new Date(progMs);
   const lunes = lunesDe(hoy), previos = [];
   for(let i=0;i<6;i++){ const f = sumarDias(lunes, i); if(f >= hoy) break; const a = d.asistencia.find(x=> x.fecha===f && x.tipo==='trabajado'); const j = jornadaDia(f);
-    previos.push({ fecha:f, min: a && j != null ? Math.max(0, Math.round(horasDia(a)*60) - j*60) : 0 }); }
+    previos.push({ fecha:f, min: minExtraDe(a) }); }
   const hora = Number(d.trabajador.sueldo_diario||0) / 8, ex = Math.max(0, extra), anio = RG.anioSemana(lunes);
   const r0 = RG.repartirExtras(previos, anio), r1 = RG.repartirExtras(previos.concat([{ fecha:hoy, min:ex }]), anio);
   const dob = r1.dobles - r0.dobles, tri = r1.triples - r0.triples;
@@ -867,7 +900,8 @@ function htmlExtraHoy(){
       <div style="font-size:13px; color:#f59e0b; font-weight:700; letter-spacing:.06em;">⏱ TIEMPO EXTRA DE HOY${x.corriendo ? ' · CORRIENDO' : ''}</div>
       <div style="font-size:38px; font-weight:800; margin:4px 0;">${hmm(x.extra/60)}</div>
       <div style="font-size:15px;">${fmt(x.monto)} <span class="muted" style="font-size:12px;">estimado</span></div></div>`;
-  if(!x.termino) return `<p class="muted" style="text-align:center; font-size:14px; margin:14px 0 0;">⏱ Tu tiempo extra empieza a las <b>${h}</b></p>`;
+  if(!x.termino){ const h15 = new Date(x.iniciaExtra.getTime() + RG.TOL_SALIDA*60000).toLocaleTimeString('es-MX',{hour:'numeric', minute:'2-digit'});
+    return `<p class="muted" style="text-align:center; font-size:14px; margin:14px 0 0;">⏱ Tu salida es a las <b>${h}</b>. Si sales después, el tiempo extra cuenta desde ese minuto.</p>`; }
   return '';
 }
 // ---------- Pago ESTIMADO de la semana (mismo cálculo que la prenómina del taller) ----------
@@ -960,7 +994,7 @@ function calcularSemana(lunes){
       if(jd == null) continue;
       if(a && a.tipo==='incidencia' && !esFaltaNombre(nombreIncidencia(a.incidencia_id))) continue;   // vacaciones, permisos: no cuentan
       jEf += jd;
-      if(a && a.tipo==='trabajado'){ const me = Math.max(0, Math.round(horasDia(a)*60) - jd*60); minExtra += me; diasEx.push({ fecha:f, min:me }); } }
+      if(a && a.tipo==='trabajado'){ const me = minExtraDe(a); minExtra += me; diasEx.push({ fecha:f, min:me }); } }
     const rx = RG.repartirExtras(diasEx, RG.anioSemana(lunes));
     const trabajadas = Math.round(asis.reduce((s,a)=> s + horasDia(a), 0) * 100) / 100;
     horasExtra = minExtra / 60;   // minutos exactos

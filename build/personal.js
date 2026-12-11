@@ -296,7 +296,7 @@ function pintarChecadas(){
       ${alertas ? `<span class="badge" style="border-color:var(--danger); color:var(--danger);">⚠ ${alertas} checada(s) lejos del taller</span>` : ''}
       <button class="btn-ghost" style="padding:8px 14px;" onclick="abrirChecador()">⚙ Usuarios, QR y ubicación</button>
     </div>
-    <p style="font-size:12px; color:var(--text3); margin:0 0 12px;">Las checadas llenan los días solas. Horas del día = desde la hora de entrada (o desde la checada si autorizó entrada anticipada) hasta la salida, menos la comida (la registrada; si no se registró, de lunes a viernes se resta 1 h y sale un aviso; el sábado es de corrido). Tiempo extra por día en minutos exactos. Clic en una checada para corregirla o anularla (pide motivo; la original queda tachada, no se borra). ⚠ = checó lejos del taller o sin GPS. en azul = corregida por usted, con su motivo.</p>
+    <p style="font-size:12px; color:var(--text3); margin:0 0 12px;">Las checadas llenan los días solas. Horas del día = desde la hora de entrada (o desde la checada si autorizó entrada anticipada) hasta la salida, menos la comida (de lunes a viernes 1 h fija; si tarda más, sale un aviso de exceso; el sábado es de corrido). Tiempo extra: cada minuto después de la hora de salida programada (incluye el regreso al taller), en minutos exactos. Clic en una checada para corregirla o anularla (pide motivo; la original queda tachada, no se borra). ⚠ = checó lejos del taller o sin GPS. en azul = corregida por usted, con su motivo.</p>
     ${tarjetas}`;
 }
 function opcionesChecada(id){
@@ -722,8 +722,13 @@ function jornadaDia(fecha){
 function minExtraDia(a){
   if(!a || a.tipo!=='trabajado' || !a.horaSalida) return 0;
   const jd = jornadaDia(a.fecha); if(jd == null) return 0;
-  return Math.max(0, Math.round(horasDia(a)*60) - jd*60);
+  if(!RG.usaReglaSalida(a.fecha)) return Math.max(0, Math.round(horasDia(a)*60) - jd*60);   // regla anterior (antes del 11-dic-2026)
+  // Solo contra la hora de salida programada, con tolerancia de salida (RG.extraDia)
+  return RG.extraDia({ entrada: minutosHHMM(a.horaEntrada), salida: minutosHHMM(a.horaSalida), horaEntrada: minutosHHMM(horaEntradaDia(a.fecha) || '09:00'),
+    jornada: jd, sabado: new Date(a.fecha+'T00:00:00').getDay()===6, anticipada: entradaAnticipada(a.trabajadorId, a.fecha),
+    tolerancia: Number(cfgVal('tolerancia_salida_min', String(RG.TOL_SALIDA))) });
 }
+function excesoComidaDia(a){ return a && a.tipo==='trabajado' ? RG.excesoComida(a.comidaMin, a.comidaMarcada===true, new Date(a.fecha+'T00:00:00').getDay()===6, a.fecha) : 0; }
 function extraDia(a){ return minExtraDia(a) / 60; }   // minutos exactos
 function jornadaSemanal(lunesISO){
   const j = new Date(lunesISO+'T00:00:00'); j.setDate(j.getDate()+3);   // el jueves define el año de la semana
@@ -744,7 +749,7 @@ function horasDia(a){
   if(span <= 0) return 0;
   // comida: la registrada; si no se registró, lunes a viernes se resta 1 h (gr_config.comida_min); el sábado es de corrido
   const sab = a.fecha && new Date(a.fecha+'T00:00:00').getDay()===6;
-  const comida = (a.comidaMin!=null) ? Number(a.comidaMin) : (!sab && span > 360 ? Number(cfgVal('comida_min','60')) : 0);
+  const comida = (a.comidaMin!=null) ? RG.comidaEfectiva(a.comidaMin, a.comidaMarcada===true, sab, a.fecha) : (!sab && span > 360 ? Number(cfgVal('comida_min','60')) : 0);
   return Math.round((span - comida) / 60 * 100) / 100;
 }
 function esFaltaNombre(n){ return RG.cat(n)==='falta'; }   // solo la falta injustificada es falta
@@ -800,6 +805,8 @@ function lineasMarcasDia(tid, fecha, a){
   if(entradaAnticipada(tid, fecha)) out.push(`<div style="font-size:12.5px; color:#60a5fa; font-weight:700; margin-top:3px;">🕗 Entrada anticipada autorizada${(marcaDia(tid, fecha, 'entrada_anticipada').nota ? ': ' + escHtml(marcaDia(tid, fecha, 'entrada_anticipada').nota) : '')}</div>`);
   const cq = consultaDia(tid, fecha);
   if(cq && a) out.push(`<div style="font-size:12.5px; color:#c084fc; font-weight:700; margin-top:3px;">🏥 Consulta IMSS ${cq.constancia ? 'con constancia: se paga el día completo' : 'sin constancia: solo horas trabajadas'}</div>`);
+  const exc = excesoComidaDia(a);
+  if(exc) out.push(`<div style="font-size:12.5px; color:#f59e0b; font-weight:700; margin-top:3px;">🍽 Exceso de comida: ${a.comidaMin} min (${exc} min de más, para revisión)</div>`);
   if(comidaSinRegistrar(a)) out.push(`<div style="font-size:12.5px; color:#f59e0b; font-weight:700; margin-top:3px;">🍽 Comida sin registrar: se restó ${a.comidaMin} min</div>`);
   return out.join('');
 }

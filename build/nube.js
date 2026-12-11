@@ -103,18 +103,45 @@ async function authToken(cuerpo, tipo){
     method:'POST', headers:{ 'apikey':SB_KEY, 'Content-Type':'application/json' }, body: JSON.stringify(cuerpo)
   });
   const j = await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(j.error_description || j.msg || j.error || ('Error '+r.status));
+  if(!r.ok){ const e = new Error(j.error_description || j.msg || j.error || ('Error '+r.status)); e.rechazo = r.status >= 400 && r.status < 500; throw e; }
   return { access_token:j.access_token, refresh_token:j.refresh_token, expires_at: Date.now() + (j.expires_in||3600)*1000, email: (j.user && j.user.email) || cuerpo.email };
+}
+// Renueva la sesión. Solo se cierra si el servidor rechaza la renovación; si falla la red
+// (por ejemplo, el teléfono apenas despertó), se reintenta y la sesión se conserva.
+let refrescando = null;
+function cerrarPorSesion(){ nube.sesion = null; guardarSesion(null); pantallaLogin('Tu sesión terminó. Vuelve a entrar.'); return new Error('sin-sesion'); }
+function refrescarSesion(){
+  if(refrescando) return refrescando;                        // una sola renovación a la vez
+  refrescando = (async ()=>{
+    const rt = nube.sesion.refresh_token;
+    for(let i = 0; i < 3; i++){
+      try{ const s = await authToken({ refresh_token: rt }, 'refresh_token'); nube.sesion = s; guardarSesion(s); return s; }
+      catch(e){
+        if(e.rechazo){
+          const g = leerSesion();                            // ¿otra ventana ya la renovó?
+          if(g && g.refresh_token !== rt && g.expires_at - Date.now() > 60000){ nube.sesion = g; return g; }
+          throw e;
+        }
+        await new Promise(r=> setTimeout(r, 1500 * (i + 1)));
+      }
+    }
+    throw new Error('Sin conexión. Se reintentará en un momento.');
+  })().finally(()=>{ refrescando = null; });
+  return refrescando;
 }
 async function tokenVigente(){
   if(!nube.sesion) throw new Error('sin-sesion');
   if(nube.sesion.expires_at - Date.now() < 120000){
-    try{ nube.sesion = await authToken({ refresh_token: nube.sesion.refresh_token }, 'refresh_token'); guardarSesion(nube.sesion); }
-    catch(e){ if(!navigator.onLine) throw e; nube.sesion = null; guardarSesion(null); pantallaLogin('Tu sesión terminó. Vuelve a entrar.'); throw new Error('sin-sesion'); }
+    try{ await refrescarSesion(); }
+    catch(e){ if(e.rechazo) throw cerrarPorSesion(); throw e; }
   }
   return nube.sesion.access_token;
 }
-async function sb(ruta, opciones){
+// Al volver a la app, renovar en segundo plano si ya está por vencer
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'visible' && !DEMO && nube.sesion && nube.sesion.expires_at - Date.now() < 300000) refrescarSesion().catch(()=>{});
+});
+async function sb(ruta, opciones, reintento){
   if(DEMO) return demoSb(ruta, opciones || {});
   const token = await tokenVigente();
   const o = opciones || {};
@@ -123,7 +150,11 @@ async function sb(ruta, opciones){
     headers: Object.assign({ 'apikey':SB_KEY, 'Authorization':'Bearer '+token, 'Content-Type':'application/json' }, o.headers || {}),
     body: o.body === undefined ? undefined : JSON.stringify(o.body)
   });
-  if(r.status === 401){ nube.sesion = null; guardarSesion(null); pantallaLogin('Tu sesión terminó. Vuelve a entrar.'); throw new Error('sin-sesion'); }
+  if(r.status === 401){
+    if(reintento) throw cerrarPorSesion();
+    try{ await refrescarSesion(); }catch(e){ if(e.rechazo) throw cerrarPorSesion(); throw e; }   // token vencido: renovar y repetir una vez
+    return sb(ruta, opciones, true);
+  }
   const txt = await r.text();
   let j = null; try{ j = txt ? JSON.parse(txt) : null; }catch(e){}
   if(!r.ok) throw new Error((j && (j.message || j.hint)) || ('Error '+r.status));

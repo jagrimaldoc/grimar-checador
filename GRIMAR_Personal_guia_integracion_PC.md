@@ -210,7 +210,7 @@ Pierden el bono: nombres con FALTA, SIN GOCE o SUSPENSIÓN. Colores: rojo faltas
 
 # ESTADO ACTUAL (8-dic-2026) — ESTA SECCIÓN MANDA SOBRE TODO LO ANTERIOR
 
-**Versiones en producción:** plataforma del taller **p51** (`sw` grimar-personal-p51), app del empleado **a34** (`sw` grimar-app-a34). SQL corridos: **todos hasta v17**. Arranque real: lunes 7-dic-2026 (alta IMSS). Trabajadores: Gabriel Domínguez ($500/día) y José Aguilar ($350/día), ingreso 07-dic-2026, premios $100 puntualidad + $100 asistencia por semana.
+**Versiones en producción:** plataforma del taller **p52** (`sw` grimar-personal-p52), app del empleado **a35** (`sw` grimar-app-a35). SQL corridos: **todos hasta v18**. Código fuente en GitHub `jagrimaldoc/grimar-checador` (se publica solo en Cloudflare). Arranque real: lunes 7-dic-2026 (alta IMSS). Trabajadores: Gabriel Domínguez ($500/día) y José Aguilar ($350/día), ingreso 07-dic-2026, premios $100 puntualidad + $100 asistencia por semana.
 
 **Objetivo para el programa de PC:** mostrar EXACTAMENTE lo mismo que la app del taller. Para lograrlo, copia tal cual el bloque `RG` de abajo (es el mismo código en las dos apps) y úsalo para todos los cálculos; no reescribas las reglas por tu cuenta.
 
@@ -327,3 +327,10 @@ const RG = {
 };
 // ===FIN REGLAS===
 ```
+
+
+## E. v18 (10-dic-2026) — tiempo extra por hora de salida (aplica desde el 11-dic-2026)
+- **Desde el 11-dic-2026:** tiempo extra del día = cada minuto después de la **salida programada** (sin tolerancia; el regreso al taller es jornada). Salida programada = hora de entrada del día (`gr_horarios` o `hora_entrada`) + jornada del día + 60 min de comida de lunes a viernes (sábado sin comida). Con entrada anticipada autorizada, la salida programada se adelanta lo mismo que la entrada. Llegar tarde no reduce el extra. Ver `RG.extraDia` y `RG.SALIDA_DESDE`.
+- **Días anteriores al 11-dic-2026:** se conserva la regla anterior (trabajado − jornada).
+- **Comida L–V:** 60 min fijos (`RG.comidaEfectiva`): si regresa antes se restan 60; si tarda más se resta lo real y sale aviso "Exceso de comida" (`RG.excesoComida`). `gr_asistencia.comida_min` guarda la comida real.
+- `gr_config.tolerancia_salida_min` = 0.

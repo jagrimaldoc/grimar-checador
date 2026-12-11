@@ -71,6 +71,27 @@ const RG = {
     return { completos, parcial, horasParciales, faltas, transcurridos: dias.length, sextos,
              sueldoDias: SD * completos + parcial, septimo: SD * sextos / 6 };
   },
+  // Tiempo extra del día (desde el 10-dic-2026): SOLO contra la hora de salida programada (minutos del día).
+  //  salida programada = hora de entrada del día + jornada (+ 60 min de comida de lunes a viernes);
+  //  con entrada anticipada autorizada se recorre lo mismo que se adelantó la entrada.
+  //  Se paga cada minuto después de la salida programada (sale 18:25 → 25 min). La comida cuenta siempre 60 min.
+  // Fecha desde la que aplica la regla de salida programada; los días anteriores conservan la regla anterior.
+  SALIDA_DESDE: '2026-12-11',
+  TOL_SALIDA: 0,    // sin tolerancia: el regreso al taller es jornada (art. 58 LFT); se paga desde el primer minuto
+  usaReglaSalida(f){ return !f || f >= RG.SALIDA_DESDE; },
+  salidaProgramada(o){
+    let p = o.horaEntrada + Math.round(o.jornada * 60) + (o.sabado ? 0 : 60);
+    if(o.anticipada && o.entrada != null && o.entrada < o.horaEntrada) p -= (o.horaEntrada - o.entrada);
+    return p;
+  },
+  extraDia(o){
+    if(o.salida == null || o.horaEntrada == null || !o.jornada) return 0;
+    const ex = o.salida - RG.salidaProgramada(o), tol = o.tolerancia == null ? RG.TOL_SALIDA : Number(o.tolerancia);
+    return ex > tol ? ex - tol : 0;   // se paga lo que pase de la salida + tolerancia
+  },
+  // Comida de lunes a viernes: 60 min fijos. Si regresa antes no suma; si tarda más, el exceso es para revisión.
+  comidaEfectiva(real, marcada, sabado, f){ const r = Number(real || 0); return (marcada && !sabado && RG.usaReglaSalida(f)) ? Math.max(60, r) : r; },
+  excesoComida(real, marcada, sabado, f){ const r = Number(real || 0); return (marcada && !sabado && r > 60 && RG.usaReglaSalida(f)) ? r - 60 : 0; },
   // Vacaciones por años cumplidos (art. 76 LFT)
   diasVacaciones(a){ if(a < 1) return 0; if(a <= 5) return [0,12,14,16,18,20][a]; if(a <= 10) return 22; if(a <= 15) return 24; if(a <= 20) return 26; if(a <= 25) return 28; return 30; }
 };
