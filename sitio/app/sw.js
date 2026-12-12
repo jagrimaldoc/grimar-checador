@@ -1,4 +1,4 @@
-const CACHE_NAME = 'grimar-app-a35';
+const CACHE_NAME = 'grimar-app-a36';
 const ASSETS = ['./', './index.html', './manifest.json', './icono2-192.png', './icono2-512.png', './icono2-maskable-192.png', './icono2-maskable-512.png', './icono2-180.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => Promise.all(ASSETS.map((a) => c.add(a).catch(() => {})))));

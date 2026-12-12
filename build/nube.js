@@ -9,7 +9,7 @@ const SESION_KEY = 'gr_admin_sesion';
 
 // Cómo se guarda cada lista de la app en su tabla
 const NUBE_TABLAS = [
-  { col:'trabajadores', tabla:'gr_trabajadores', campos:{ id:'id', nombre:'nombre', sueldoDiario:'sueldo_diario', fechaIngreso:'fecha_ingreso', rango:'rango', fechaBaja:'fecha_baja', rfc:'rfc', curp:'curp', nss:'nss', foto:'foto' }, soloLectura:{ usuario:'usuario' } },
+  { col:'trabajadores', tabla:'gr_trabajadores', campos:{ id:'id', nombre:'nombre', sueldoDiario:'sueldo_diario', fechaIngreso:'fecha_ingreso', rango:'rango', fechaBaja:'fecha_baja', rfc:'rfc', curp:'curp', nss:'nss', foto:'foto', numEmpleado:'num_empleado' }, soloLectura:{ usuario:'usuario' } },
   { col:'incidencias',  tabla:'gr_incidencias',  campos:{ id:'id', nombre:'nombre', pagable:'pagable' } },
   { col:'conceptos',    tabla:'gr_conceptos',    campos:{ id:'id', nombre:'nombre', tipo:'tipo', cancelaConFalta:'cancela_con_falta', montoDefault:'monto_default', porRango:'por_rango', montosPorRango:'montos_por_rango', porCantidad:'por_cantidad', esSistema:'es_sistema' } },
   { col:'prestamos',    tabla:'gr_prestamos',    campos:{ id:'id', trabajadorId:'trabajador_id', monto:'monto', fecha:'fecha', nota:'nota', categoria:'categoria' } },

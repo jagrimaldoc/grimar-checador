@@ -92,6 +92,13 @@ const RG = {
   // Comida de lunes a viernes: 60 min fijos. Si regresa antes no suma; si tarda más, el exceso es para revisión.
   comidaEfectiva(real, marcada, sabado, f){ const r = Number(real || 0); return (marcada && !sabado && RG.usaReglaSalida(f)) ? Math.max(60, r) : r; },
   excesoComida(real, marcada, sabado, f){ const r = Number(real || 0); return (marcada && !sabado && r > 60 && RG.usaReglaSalida(f)) ? r - 60 : 0; },
+  // Salario base de cotización: SD × factor de integración (aguinaldo 15 días + prima vacacional 25 %, a 4 decimales)
+  //  × 1.0833 por la comida que da el patrón (art. 32 LSS: un alimento = 8.33 %). Tope 25 UMA.
+  FACTOR_ALIMENTACION: 1.0833,
+  sbc(SD, diasVac, UMA){
+    const f = Math.round((1 + (15 + diasVac * 0.25) / 365) * 10000) / 10000;
+    return Math.min(Math.round(SD * f * RG.FACTOR_ALIMENTACION * 100) / 100, 25 * UMA);
+  },
   // Vacaciones por años cumplidos (art. 76 LFT)
   diasVacaciones(a){ if(a < 1) return 0; if(a <= 5) return [0,12,14,16,18,20][a]; if(a <= 10) return 22; if(a <= 15) return 24; if(a <= 20) return 26; if(a <= 25) return 28; return 30; }
 };

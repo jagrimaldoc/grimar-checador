@@ -1,4 +1,4 @@
-const CACHE_NAME = 'grimar-personal-p52';
+const CACHE_NAME = 'grimar-personal-p53';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('grimar-personal-') && k !== CACHE_NAME).map((k) => caches.delete(k)))));

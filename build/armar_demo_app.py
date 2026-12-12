@@ -9,9 +9,9 @@ def rep(a,b,n=1):
 rep('<link rel="manifest" href="manifest.json">','')
 rep('<link rel="apple-touch-icon" href="icono2-180.png">','<link rel="apple-touch-icon" href="icono2-192.png">')
 # insertar bloque demo antes de la línea VERSION
-i = s.index("const VERSION = 'a35';"); j = s.rindex('<script>', 0, i)
+i = s.index("const VERSION = 'a36';"); j = s.rindex('<script>', 0, i)
 s = s[:j+len('<script>')] + '\n' + bloque + s[j+len('<script>'):]
-rep("const VERSION = 'a35';","const VERSION = 'a17 · MODO PRUEBA';")
+rep("const VERSION = 'a36';","const VERSION = 'a17 · MODO PRUEBA';")
 rep("const EXTRAS_SEMANALES_DESDE = '2026-11-30';","const EXTRAS_SEMANALES_DESDE = window.APP_DEMO ? '2026-11-09' : '2026-11-30';")
 # rpcDemo antes de la función rpc y desvío
 m = re.search(r'async function rpc\(fn, params\)\{\n', s); assert m

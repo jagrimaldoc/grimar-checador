@@ -193,7 +193,7 @@ h1{font-size:28px; font-weight:800;}
 <script>
 const SUPABASE_URL = 'https://vkrawaxcongukhtgnlfb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_azCRjZSFdGESUIdxMUKcpw_qcZUtqlI';
-const VERSION = 'a35';
+const VERSION = 'a36';
 const LS_TOKEN = 'grimar_app_token', LS_NOMBRE = 'grimar_app_nombre';
 const DIAS_CARGA = 84;   // 12 semanas
 
@@ -776,6 +776,13 @@ const RG = {
   // Comida de lunes a viernes: 60 min fijos. Si regresa antes no suma; si tarda más, el exceso es para revisión.
   comidaEfectiva(real, marcada, sabado, f){ const r = Number(real || 0); return (marcada && !sabado && RG.usaReglaSalida(f)) ? Math.max(60, r) : r; },
   excesoComida(real, marcada, sabado, f){ const r = Number(real || 0); return (marcada && !sabado && r > 60 && RG.usaReglaSalida(f)) ? r - 60 : 0; },
+  // Salario base de cotización: SD × factor de integración (aguinaldo 15 días + prima vacacional 25 %, a 4 decimales)
+  //  × 1.0833 por la comida que da el patrón (art. 32 LSS: un alimento = 8.33 %). Tope 25 UMA.
+  FACTOR_ALIMENTACION: 1.0833,
+  sbc(SD, diasVac, UMA){
+    const f = Math.round((1 + (15 + diasVac * 0.25) / 365) * 10000) / 10000;
+    return Math.min(Math.round(SD * f * RG.FACTOR_ALIMENTACION * 100) / 100, 25 * UMA);
+  },
   // Vacaciones por años cumplidos (art. 76 LFT)
   diasVacaciones(a){ if(a < 1) return 0; if(a <= 5) return [0,12,14,16,18,20][a]; if(a <= 10) return 22; if(a <= 15) return 24; if(a <= 20) return 26; if(a <= 25) return 28; return 30; }
 };
@@ -953,7 +960,7 @@ function pagoEstimado(lunes){
   if(!alMin && grav > 0){ let fila = P.isr[0]; for(const f of P.isr) if(grav >= f[0]) fila = f; isr = fila[1] + (grav - fila[0])*fila[2]/100;
     if(grav*30.4/7 <= P.subTope) sub = Math.min(isr, P.subPct(dom)*UMA*7); }
   let anios = 0; if(t.fecha_ingreso){ const ing = fechaD(t.fecha_ingreso), ref = fechaD(dom); anios = ref.getFullYear() - ing.getFullYear(); if(ref < new Date(ref.getFullYear(), ing.getMonth(), ing.getDate())) anios--; }
-  const factor = 1 + (15 + tablaVacaciones(Math.max(1, anios + 1))*0.25)/365, SBC = Math.min(SD*factor, 25*UMA);
+  const SBC = RG.sbc(SD, tablaVacaciones(Math.max(1, anios + 1)), UMA);
   const dCot = Math.max(0, diasAlta - noPag), exc = Math.max(0, SBC - 3*UMA);
   const imss = alMin ? 0 : r2((exc*0.004 + SBC*(0.0025 + 0.00375 + 0.00625 + 0.01125))*dCot);
   const isrN = r2(Math.max(0, isr - sub));

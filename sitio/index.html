@@ -803,7 +803,8 @@ function agregarTrabajador(){
   if(rfc && !/^[A-ZÑ&]{4}\d{6}[A-Z0-9]{3}$/.test(rfc)){ showToast('El RFC debe tener 13 caracteres (4 letras, 6 números de la fecha y 3 de homoclave).', true); return; }
   if(curp && !/^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/.test(curp)){ showToast('La CURP debe tener 18 caracteres. Revísala.', true); return; }
   if(nss && nss.length !== 11){ showToast('El número de seguridad social debe tener 11 dígitos.', true); return; }
-  state.data.trabajadores.push({ id: uid(), nombre, sueldoDiario: sueldo, fechaIngreso, rango, rfc, curp, nss });
+  const numEmpleado = String(state.data.trabajadores.reduce((m,x)=> Math.max(m, parseInt(x.numEmpleado||'0',10)||0), 0) + 1).padStart(3,'0');
+  state.data.trabajadores.push({ id: uid(), nombre, sueldoDiario: sueldo, fechaIngreso, rango, rfc, curp, nss, numEmpleado });
   saveData(); closeModal(); render();
   showToast('Trabajador agregado.');
 }
@@ -2278,6 +2279,13 @@ const RG = {
   // Comida de lunes a viernes: 60 min fijos. Si regresa antes no suma; si tarda más, el exceso es para revisión.
   comidaEfectiva(real, marcada, sabado, f){ const r = Number(real || 0); return (marcada && !sabado && RG.usaReglaSalida(f)) ? Math.max(60, r) : r; },
   excesoComida(real, marcada, sabado, f){ const r = Number(real || 0); return (marcada && !sabado && r > 60 && RG.usaReglaSalida(f)) ? r - 60 : 0; },
+  // Salario base de cotización: SD × factor de integración (aguinaldo 15 días + prima vacacional 25 %, a 4 decimales)
+  //  × 1.0833 por la comida que da el patrón (art. 32 LSS: un alimento = 8.33 %). Tope 25 UMA.
+  FACTOR_ALIMENTACION: 1.0833,
+  sbc(SD, diasVac, UMA){
+    const f = Math.round((1 + (15 + diasVac * 0.25) / 365) * 10000) / 10000;
+    return Math.min(Math.round(SD * f * RG.FACTOR_ALIMENTACION * 100) / 100, 25 * UMA);
+  },
   // Vacaciones por años cumplidos (art. 76 LFT)
   diasVacaciones(a){ if(a < 1) return 0; if(a <= 5) return [0,12,14,16,18,20][a]; if(a <= 10) return 22; if(a <= 15) return 24; if(a <= 20) return 26; if(a <= 25) return 28; return 30; }
 };
@@ -2294,7 +2302,7 @@ const SESION_KEY = 'gr_admin_sesion';
 
 // Cómo se guarda cada lista de la app en su tabla
 const NUBE_TABLAS = [
-  { col:'trabajadores', tabla:'gr_trabajadores', campos:{ id:'id', nombre:'nombre', sueldoDiario:'sueldo_diario', fechaIngreso:'fecha_ingreso', rango:'rango', fechaBaja:'fecha_baja', rfc:'rfc', curp:'curp', nss:'nss', foto:'foto' }, soloLectura:{ usuario:'usuario' } },
+  { col:'trabajadores', tabla:'gr_trabajadores', campos:{ id:'id', nombre:'nombre', sueldoDiario:'sueldo_diario', fechaIngreso:'fecha_ingreso', rango:'rango', fechaBaja:'fecha_baja', rfc:'rfc', curp:'curp', nss:'nss', foto:'foto', numEmpleado:'num_empleado' }, soloLectura:{ usuario:'usuario' } },
   { col:'incidencias',  tabla:'gr_incidencias',  campos:{ id:'id', nombre:'nombre', pagable:'pagable' } },
   { col:'conceptos',    tabla:'gr_conceptos',    campos:{ id:'id', nombre:'nombre', tipo:'tipo', cancelaConFalta:'cancela_con_falta', montoDefault:'monto_default', porRango:'por_rango', montosPorRango:'montos_por_rango', porCantidad:'por_cantidad', esSistema:'es_sistema' } },
   { col:'prestamos',    tabla:'gr_prestamos',    campos:{ id:'id', trabajadorId:'trabajador_id', monto:'monto', fecha:'fecha', nota:'nota', categoria:'categoria' } },
@@ -3898,6 +3906,7 @@ function renderPrenomina(){
 
       ${avisos.length ? `<div style="margin-top:6px; font-size:12px; color:#f59e0b;">${avisos.map(x=> '⚠ ' + escHtml(x)).join('<br>')}</div>` : ''}
       ${htmlImportes(t, p, lunesISO)}
+      <button class="btn" style="width:100%; margin-top:10px;" onclick="abrirReciboAspel('${t.id}','${lunesISO}')">📋 Recibo para Aspel</button>
     </div>`;
   }).join('');
   return `
@@ -3950,6 +3959,7 @@ function descargarPrenominaPDF(lunesISO){
     if(p.sinRegistro.length) l('Atención: días sin registro: ' + p.sinRegistro.map(fmtDateShort).join(', '), 10, false, [0.85,0.45,0.05]);
     if(p.sinSalida.length) l('Atención: sin checada de salida: ' + p.sinSalida.map(fmtDateShort).join(', '), 10, false, [0.85,0.45,0.05]);
     lineasPDFImportes(t, p, lunesISO, l);
+    esp(); lineasPDFAspel(t, lunesISO, l);
   });
   esp(); l('Importes ESTIMADOS (tarifa ISR semanal 2026, subsidio para el empleo, cuotas IMSS 2026, ISN Veracruz 3%). El cálculo oficial es el de Aspel.', 8);
   const bytes = construirPDFBytes('Prenómina', L);
@@ -4155,7 +4165,7 @@ function importesNomina(t, p, lunesISO){
   const vac = calcularVacaciones(t.id, domISO);
   const diasVac = tablaVacaciones(Math.max(1, (vac.aniosCompletos || 0) + 1));
   const factor = 1 + (15 + diasVac * 0.25) / 365;
-  const SBC = Math.min(SD * factor, 25 * UMA);
+  const SBC = RG.sbc(SD, diasVac, UMA);   // incluye la comida (× 1.0833)
   const diasCot = Math.max(0, diasAlta - noPag);
   const exc = Math.max(0, SBC - 3 * UMA);
   const ob = {
@@ -4234,6 +4244,184 @@ async function guardarPrimaRT(){
 }
 
 
+// ======================================================================
+// RECIBO PARA ASPEL (complemento de nómina 1.2): mismos campos que se capturan en Aspel
+// ======================================================================
+function cuotasIMSS(SBC, UMA, SM, P, dias){
+  const exc = Math.max(0, SBC - 3 * UMA);
+  const obrera = (exc * 0.0040 + SBC * (0.0025 + 0.00375 + 0.00625 + 0.01125)) * dias;
+  const vecesUMA = SBC / UMA;
+  const ceavPct = SBC <= SM + 0.001 ? P.ceavSM : (P.ceav.find(f=> vecesUMA <= f[0]) || P.ceav[P.ceav.length-1])[1];
+  const patronal = (UMA * 0.2040 + exc * 0.0110 + SBC * (0.0070 + 0.0105 + primaRiesgoTrabajo()/100 + 0.0175 + 0.01 + 0.02 + ceavPct/100 + 0.05)) * dias;
+  return { obrera: r2(obrera), patronal: r2(patronal) };
+}
+function reciboAspel(t, lunesISO){
+  const domISO = sumarDiasISO(lunesISO, 6), sabISO = sumarDiasISO(lunesISO, 5);
+  const { p: P, desactualizado } = paramNomina(domISO);
+  const UMA = P.uma(domISO), SM = P.sm, SD = Number(t.sueldoDiario || 0), hora = SD / 8, alMinimo = SD <= SM + 0.001;
+  const p = prenominaTrabajador(t, lunesISO);
+  const hoyISO = toISODate(new Date());
+  const asisT = state.data.asistencia.filter(a=> a.trabajadorId===t.id && a.fecha>=lunesISO && a.fecha<=domISO);
+  // Días de lunes a sábado; los que todavía no pasan se toman como trabajados completos, salvo incidencia registrada
+  const diasLS = [], proyectados = [];
+  let faltas = 0, incap = 0, sinGoce = 0;
+  for(let i=0;i<6;i++){ const f = sumarDiasISO(lunesISO, i);
+    if((t.fechaIngreso && f < t.fechaIngreso) || (t.fechaBaja && f > t.fechaBaja)) continue;
+    const a = asisT.find(x=> x.fecha===f), cq = consultaDia(t.id, f);
+    const salio = a && a.tipo==='trabajado' && a.horaSalida;
+    if(descansoDe(f)){ diasLS.push({ pago:'completo' }); continue; }
+    if(a && a.tipo==='incidencia'){
+      const i0 = state.data.incidencias.find(x=> x.id===a.incidenciaId) || {}, c = RG.cat(i0.nombre);
+      if(i0.pagable) diasLS.push({ pago:'completo' });
+      else { const fa = c==='falta'; diasLS.push({ pago:'cero', falta: fa }); if(fa) faltas++; else if(c==='incapacidad') incap++; else sinGoce++; }
+      continue;
+    }
+    if(a && a.tipo==='trabajado'){
+      if(cq && !cq.constancia) diasLS.push({ pago:'horas', horas: horasDia(a) }); else diasLS.push({ pago:'completo' });
+      if(!salio && f >= hoyISO) proyectados.push(f);
+      continue;
+    }
+    if(cq){ diasLS.push({ pago: cq.constancia ? 'completo' : 'cero' }); if(!cq.constancia) sinGoce++; continue; }
+    if(f > hoyISO || (f === hoyISO)){ diasLS.push({ pago:'completo' }); proyectados.push(f); continue; }   // todavía no pasa
+    diasLS.push({ pago:'cero', falta:true }); faltas++;                                                   // día pasado sin registro = falta
+  }
+  const SU = RG.sueldo(SD, diasLS);
+  const numDias = Math.round((SU.sueldoDias + SU.septimo) / SD * 1000) / 1000;
+  const percep = []; const fila = (tipo, concepto, gravado, exento)=> { if(r2(gravado + exento) > 0) percep.push({ tipo, clave: tipo, concepto, gravado: r2(gravado), exento: r2(exento) }); };
+  fila('001', 'Sueldo', SD * numDias, 0);
+  bonosSemana(t, lunesISO, p).forEach(b=> { if(b.aplica) fila(/puntual/i.test(b.nombre) ? '010' : '049', /puntual/i.test(b.nombre) ? 'Premio de puntualidad' : 'Premio de asistencia', b.monto, 0); });
+  // Horas extra: minutos exactos; exento 50 % de las dobles hasta 5 UMA por semana (art. 93-I LISR); triples gravadas
+  const pd = (p.horas.porDia || []);
+  const minD = pd.reduce((s,x)=> s + x.dobles, 0), minT = pd.reduce((s,x)=> s + x.triples, 0);
+  const impD = r2(minD * hora * 2 / 60), impT = r2(minT * hora * 3 / 60);
+  const exeD = r2(alMinimo ? impD : Math.min(impD / 2, 5 * UMA));
+  fila('019', 'Horas extra', impD + impT - exeD, exeD);
+  const horasExtra = [];
+  if(minD) horasExtra.push({ dias: pd.filter(x=> x.dobles > 0).length, tipo:'01', nombre:'Dobles', horas: Math.ceil(minD / 60), minutos: minD, importe: impD });
+  if(minT) horasExtra.push({ dias: pd.filter(x=> x.triples > 0).length, tipo:'02', nombre:'Triples', horas: Math.ceil(minT / 60), minutos: minT, importe: impT });
+  if(p.vacaciones){ const pv = p.vacaciones * SD * 0.25, ex = Math.min(pv, 15 * UMA); fila('021', 'Prima vacacional', pv - ex, ex); }
+  const totG = r2(percep.reduce((s,x)=> s + x.gravado, 0)), totE = r2(percep.reduce((s,x)=> s + x.exento, 0)), totS = r2(totG + totE);
+  // Deducciones
+  const vac = calcularVacaciones(t.id, domISO);
+  const diasVac = tablaVacaciones(Math.max(1, (vac.aniosCompletos || 0) + 1));
+  const SBC = RG.sbc(SD, diasVac, UMA);
+  const cu = cuotasIMSS(SBC, UMA, SM, P, 7);
+  const imssRevisar = faltas > 0 || incap > 0 || sinGoce > 0;
+  const imss = alMinimo ? 0 : cu.obrera;
+  let isrAntes = 0, subsidio = 0;
+  if(!alMinimo && totG > 0){
+    isrAntes = r2(isrTarifa(totG, P.isrSemanal));
+    if(totG * 30.4 / 7 <= P.subsidioTopeMensual) subsidio = r2(P.subsidioPct(domISO) * UMA * 7);
+  }
+  const isr = r2(Math.max(0, isrAntes - subsidio));
+  const deduc = [];
+  if(imss > 0) deduc.push({ tipo:'001', clave:'001', concepto:'Seguridad social', importe: imss });
+  if(isr > 0) deduc.push({ tipo:'002', clave:'002', concepto:'ISR', importe: isr });
+  const totOtras = r2(deduc.filter(d=> d.tipo!=='002').reduce((s,d)=> s + d.importe, 0));
+  const otrosPagos = [{ tipo:'002', clave:'002', concepto:'Subsidio para el empleo', importe: 0, causado: subsidio }];
+  const totDed = r2(totOtras + isr), totOtros = 0;
+  const neto = r2(totS - totDed + totOtros);
+  // Antigüedad en semanas completas (contando ambos días)
+  const dIng = t.fechaIngreso ? Math.round((new Date(domISO+'T00:00:00') - new Date(t.fechaIngreso+'T00:00:00')) / 864e5) + 1 : 0;
+  const antig = 'P' + Math.max(0, Math.floor(dIng / 7)) + 'W';
+  // Incidencias y alertas de la semana
+  const inc = [];
+  if(faltas) inc.push(faltas + ' falta(s) injustificada(s)');
+  if(p.retardos.length) inc.push(p.retardos.length + ' retardo(s): ' + p.retardos.map(r=> diaSemanaTxt(r.fecha) + ' ' + r.min + ' min').join(', '));
+  Object.keys(p.incid).forEach(n=> { if(RG.cat(n)!=='falta') inc.push(n + ': ' + p.incid[n].dias + ' día(s)'); });
+  p.consultas.forEach(c=> inc.push('Consulta IMSS ' + (c.constancia ? 'con' : 'sin') + ' constancia: ' + diaSemanaTxt(c.fecha)));
+  p.excesoComida.forEach(x=> inc.push('Exceso de comida ' + diaSemanaTxt(x.fecha) + ' +' + x.min + ' min'));
+  if(p.horas.largos && p.horas.largos.length) inc.push('ALERTA más de 12 h: ' + p.horas.largos.map(diaSemanaTxt).join(', '));
+  if(imssRevisar) inc.push('IMSS POR REVISAR (faltas, incapacidad o permiso sin goce en la semana)');
+  if(proyectados.length) inc.push('Días tomados como trabajados completos (aún sin salida): ' + proyectados.map(diaSemanaTxt).join(', '));
+  if(p.domingos.length || p.festTrab.length) inc.push('Domingo o festivo trabajado: capturarlo aparte en Aspel (pago doble y prima dominical)');
+  if(desactualizado) inc.push('Faltan los valores fiscales del año: se usaron los de 2026');
+  return { t, lunesISO, domISO, sabISO, numDias, antig, SBC, percep, totS, totG, totE, horasExtra, pd, deduc, totOtras, isrAntes, subsidio, isr,
+           otrosPagos, totDed, totOtros, neto, inc, imssRevisar, patronal: cu.patronal, isn: r2(totS * P.isn / 100), UMA, alMinimo, proyectados };
+}
+function numEmpleado(t){
+  if(t.numEmpleado) return t.numEmpleado;
+  const orden = state.data.trabajadores.slice().sort((a,b)=> (a.fechaIngreso||'').localeCompare(b.fechaIngreso||'') || a.nombre.localeCompare(b.nombre));
+  return String(orden.indexOf(t) + 1).padStart(3, '0');
+}
+function textoReciboAspel(r){
+  const t = r.t, n = x=> x.toFixed(2), L = [];
+  L.push(t.nombre.toUpperCase() + '  ·  No. empleado ' + numEmpleado(t) + '  ·  RFC ' + (t.rfc || '—'));
+  L.push('1. ENCABEZADO');
+  L.push('FechaPago: ' + r.sabISO + '   FechaInicialPago: ' + r.lunesISO + '   FechaFinalPago: ' + r.domISO);
+  L.push('NumDiasPagados: ' + r.numDias.toFixed(3) + '   Antigüedad: ' + r.antig + '   SBC: ' + n(r.SBC) + '   Salario diario: ' + n(Number(t.sueldoDiario)));
+  L.push('2. PERCEPCIONES (Tipo | Clave | Concepto | Gravado | Exento)');
+  r.percep.forEach(x=> L.push(x.tipo + ' | ' + x.clave + ' | ' + x.concepto + ' | ' + n(x.gravado) + ' | ' + n(x.exento)));
+  L.push('TotalSueldos: ' + n(r.totS) + '   TotalGravado: ' + n(r.totG) + '   TotalExento: ' + n(r.totE));
+  if(r.horasExtra.length){
+    L.push('3. HORAS EXTRA (Dias | TipoHoras | HorasExtra | ImportePagado)');
+    r.horasExtra.forEach(h=> L.push(h.dias + ' | ' + h.tipo + ' ' + h.nombre + ' | ' + h.horas + ' | ' + n(h.importe) + '   (' + h.minutos + ' min)'));
+    L.push('Minutos por día: ' + r.pd.map(x=> diaSemanaTxt(x.fecha) + ' ' + x.min + (x.triples ? ' (' + x.dobles + 'D+' + x.triples + 'T)' : '')).join(', '));
+  }
+  L.push('4. DEDUCCIONES (Tipo | Clave | Concepto | Importe)');
+  r.deduc.forEach(d=> L.push(d.tipo + ' | ' + d.clave + ' | ' + d.concepto + ' | ' + n(d.importe)));
+  L.push('ISR antes del subsidio: ' + n(r.isrAntes) + '   Subsidio: ' + n(r.subsidio) + '   ISR a retener: ' + n(r.isr));
+  L.push('TotalOtrasDeducciones: ' + n(r.totOtras) + '   TotalImpuestosRetenidos: ' + n(r.isr));
+  L.push('Crédito Infonavit (010): solo con aviso de retención.');
+  L.push('5. OTROS PAGOS (Tipo | Clave | Concepto | Importe | SubsidioCausado)');
+  r.otrosPagos.forEach(o=> L.push(o.tipo + ' | ' + o.clave + ' | ' + o.concepto + ' | ' + n(o.importe) + ' | ' + n(o.causado)));
+  L.push('6. TOTALES  Percepciones: ' + n(r.totS) + '   Deducciones: ' + n(r.totDed) + '   Otros pagos: ' + n(r.totOtros) + '   NETO: ' + n(r.neto));
+  L.push('7. INCIDENCIAS: ' + (r.inc.length ? r.inc.join(' · ') : 'ninguna'));
+  L.push('Costo patronal (informativo): IMSS/RCV/Infonavit ' + n(r.patronal) + ' + ISN 3% ' + n(r.isn) + '. Importes estimados; revisar antes de timbrar.');
+  return L.join('\n');
+}
+function abrirReciboAspel(tid, lunesISO){
+  const t = state.data.trabajadores.find(x=> x.id===tid); if(!t) return;
+  const r = reciboAspel(t, lunesISO), n = x=> fmt(x);
+  const tabla = (cab, filas)=> `<table style="width:100%; border-collapse:collapse; font-size:12.5px; margin:4px 0 8px;"><tr>${cab.map(c=> `<th style="text-align:left; color:var(--text3); font-weight:600; padding:3px 4px; border-bottom:1px solid var(--line);">${c}</th>`).join('')}</tr>${filas.map(f=> `<tr>${f.map((c,i)=> `<td style="padding:3px 4px; ${i>=cab.length-2 && typeof c==='string' && c.startsWith('$') ? 'text-align:right;' : ''}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
+  const tit = x=> `<div style="font-weight:700; font-size:13px; margin:12px 0 2px; color:var(--accent);">${x}</div>`;
+  const kv = (k, v)=> `<div style="display:flex; justify-content:space-between; font-size:13px; padding:2px 0;"><span style="color:var(--text2);">${k}</span><b>${v}</b></div>`;
+  showModal(`
+    <p style="font-weight:700; font-size:17px; margin:0;">${escHtml(t.nombre)}</p>
+    <p style="font-size:12.5px; color:var(--text2); margin:2px 0 6px;">No. empleado ${numEmpleado(t)} · RFC ${escHtml(t.rfc || '—')}</p>
+    ${tit('1. Encabezado')}
+    ${kv('FechaPago', r.sabISO)}${kv('FechaInicialPago', r.lunesISO)}${kv('FechaFinalPago', r.domISO)}
+    ${kv('NumDiasPagados', r.numDias.toFixed(3))}${kv('Antigüedad', r.antig)}${kv('SBC', n(r.SBC))}
+    ${tit('2. Percepciones')}
+    ${tabla(['Tipo','Clave','Concepto','Gravado','Exento'], r.percep.map(x=> [x.tipo, x.clave, x.concepto, n(x.gravado), n(x.exento)]))}
+    ${kv('TotalSueldos', n(r.totS))}${kv('TotalGravado', n(r.totG))}${kv('TotalExento', n(r.totE))}
+    ${r.horasExtra.length ? tit('3. Horas extra') + tabla(['Días','TipoHoras','HorasExtra','Importe'], r.horasExtra.map(h=> [h.dias, h.tipo + ' ' + h.nombre, h.horas + ' <span style="color:var(--text3);">(' + h.minutos + ' min)</span>', n(h.importe)]))
+        + `<div style="font-size:12px; color:var(--text2);">Minutos por día: ${r.pd.map(x=> diaSemanaTxt(x.fecha) + ' ' + x.min + (x.triples ? ' (' + x.dobles + 'D+' + x.triples + 'T)' : '')).join(' · ')}</div>` : ''}
+    ${tit('4. Deducciones')}
+    ${r.deduc.length ? tabla(['Tipo','Clave','Concepto','Importe'], r.deduc.map(d=> [d.tipo, d.clave, d.concepto, n(d.importe)])) : '<div style="font-size:13px; color:var(--text3);">Sin deducciones</div>'}
+    <div style="font-size:12px; color:var(--text2);">ISR antes del subsidio ${n(r.isrAntes)} − subsidio ${n(r.subsidio)} = ISR a retener ${n(r.isr)}</div>
+    ${kv('TotalOtrasDeducciones', n(r.totOtras))}${kv('TotalImpuestosRetenidos', n(r.isr))}
+    <div style="font-size:12px; color:var(--text3);">Crédito Infonavit (010): solo cuando exista aviso de retención.</div>
+    ${tit('5. Otros pagos')}
+    ${tabla(['Tipo','Clave','Concepto','Importe','Causado'], r.otrosPagos.map(o=> [o.tipo, o.clave, o.concepto, n(o.importe), n(o.causado)]))}
+    ${tit('6. Totales')}
+    ${kv('Percepciones', n(r.totS))}${kv('Deducciones', n(r.totDed))}${kv('Otros pagos', n(r.totOtros))}
+    <div style="display:flex; justify-content:space-between; font-size:16px; padding:6px 0; border-top:1px solid var(--line); margin-top:4px;"><b>NETO</b><b style="color:var(--success);">${n(r.neto)}</b></div>
+    ${tit('7. Incidencias y alertas')}
+    <div style="font-size:12.5px; ${r.imssRevisar ? 'color:#f59e0b;' : ''}">${r.inc.length ? r.inc.map(x=> '• ' + escHtml(x)).join('<br>') : 'Ninguna'}</div>
+    <p style="font-size:11.5px; color:var(--text3); margin:10px 0 0;">Costo patronal (informativo): IMSS/RCV/Infonavit ${n(r.patronal)} + ISN 3 % ${n(r.isn)}. Importes estimados; revisar antes de timbrar. Vale el cálculo de Aspel.</p>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
+      <button class="btn-ghost" onclick="closeModal()">Cerrar</button>
+      <button class="btn" onclick="copiarReciboAspel('${tid}','${lunesISO}')">Copiar todo</button>
+    </div>`);
+}
+async function copiarReciboAspel(tid, lunesISO){
+  const t = state.data.trabajadores.find(x=> x.id===tid); if(!t) return;
+  const txt = textoReciboAspel(reciboAspel(t, lunesISO));
+  try{ await navigator.clipboard.writeText(txt); showToast('Copiado. Péguelo donde lo necesite.'); }
+  catch(e){ showToast('No se pudo copiar en este equipo.', true); }
+}
+function lineasPDFAspel(t, lunesISO, l){
+  const r = reciboAspel(t, lunesISO);
+  l('RECIBO PARA ASPEL', 11, true);
+  textoReciboAspel(r).split('\n').slice(1).forEach(x=> l('  ' + x, 9, /^\d\. /.test(x)));
+  l(' ', 6);
+  l('Recibí la cantidad de $' + r.neto.toFixed(2) + ' por concepto de mi salario de la semana del ' + fmtDateShort(r.lunesISO) + ' al ' + fmtDateShort(r.domISO) + '.', 10);
+  l(' ', 14);
+  l('Nombre: ' + t.nombre + '          Firma: ______________________          Fecha: ____________', 10);
+}
+
+
 // Rangos de trabajador (para bonos que varian por rango)
 const RANGOS = [
   { id:'maestro', nombre:'Maestro' },
@@ -4279,7 +4467,7 @@ function loadData(){
 }
 
 
-const APP_VERSION = 'p52';
+const APP_VERSION = 'p53';
 const state = {
   data: loadData(),
   tab: 'inicio',

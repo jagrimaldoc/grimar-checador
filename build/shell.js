@@ -544,7 +544,8 @@ function agregarTrabajador(){
   if(rfc && !/^[A-ZÑ&]{4}\d{6}[A-Z0-9]{3}$/.test(rfc)){ showToast('El RFC debe tener 13 caracteres (4 letras, 6 números de la fecha y 3 de homoclave).', true); return; }
   if(curp && !/^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/.test(curp)){ showToast('La CURP debe tener 18 caracteres. Revísala.', true); return; }
   if(nss && nss.length !== 11){ showToast('El número de seguridad social debe tener 11 dígitos.', true); return; }
-  state.data.trabajadores.push({ id: uid(), nombre, sueldoDiario: sueldo, fechaIngreso, rango, rfc, curp, nss });
+  const numEmpleado = String(state.data.trabajadores.reduce((m,x)=> Math.max(m, parseInt(x.numEmpleado||'0',10)||0), 0) + 1).padStart(3,'0');
+  state.data.trabajadores.push({ id: uid(), nombre, sueldoDiario: sueldo, fechaIngreso, rango, rfc, curp, nss, numEmpleado });
   saveData(); closeModal(); render();
   showToast('Trabajador agregado.');
 }
